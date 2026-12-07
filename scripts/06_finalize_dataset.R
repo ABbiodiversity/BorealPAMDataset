@@ -4,9 +4,12 @@
 #    by the authors.
 # 3. It removes recordings from organizations that did not give final approval,
 #    and removes sensitive locations or species identified by partners.
-# 4. It combines species that were tagged differently in different datasets
+# 4. It reconciles ECCC-EB locations and identifiers that changed after tasks
+#    were moved between WildTrax projects.
+# 5. It combines species that were tagged differently in different datasets
 #    (Gray Jay/Canada Jay, Myrtle/Yellow-rumped Warbler, Common/Wilson's Snipe).
-# 5. It adds WildTrax species and project metadata and saves the final dataset.
+# 6. It removes repeated detections of the same tagged individual, adds
+#    WildTrax metadata, and saves the final dataset.
 #
 # The same consolidated selection script (02_select_recordings.R) was used to
 # create both selected inputs; separate inputs are retained here because that is
@@ -15,7 +18,8 @@
 # Run from the repository root with:
 # Rscript scripts/06_finalize_dataset.R selected_main.Rdata \
 #   selected_cwspra.Rdata ratings.csv verifications.csv \
-#   private_location_exclusions.csv final_dataset.Rdata
+#   private_location_exclusions.csv private_eccc_report_directory \
+#   final_dataset.Rdata
 
 library(dplyr)
 library(purrr)
@@ -23,8 +27,21 @@ library(stringr)
 library(readr)
 library(readxl)
 library(wildrtrax)
+library(lubridate)
 
 args <- commandArgs(trailingOnly = TRUE)
+
+if (length(args) != 7) {
+  stop(
+    paste(
+      "Usage: Rscript scripts/06_finalize_dataset.R",
+      "selected_main.Rdata selected_cwspra.Rdata ratings.csv",
+      "verifications.csv private_location_exclusions.csv",
+      "private_eccc_report_directory final_dataset.Rdata"
+    ),
+    call. = FALSE
+  )
+}
 
 # Credentials are set outside this repository.
 wt_auth()
@@ -147,10 +164,134 @@ dataset_remove_2 <- dataset_remove_1 %>%
 rm(dataset, locations_remove_CWS_NOR, dataset_remove_1)
 
 ################################################################################
-#### 4. Clean up species list in tags
+#### 4. Reconcile ECCC-EB locations and identifiers changed in WildTrax
 
-## 4.1 Convert some species codes for consistency ----
-dataset_update <- dataset_remove_2 %>%
+## 4.1 Update four renamed ECCC-EB locations ----
+dataset_eccc_locations <- dataset_remove_2 %>%
+  mutate(
+    location = case_when(
+      location_id == 32326 ~ "QC-FM_BLOC11",
+      location_id == 32335 ~ "QC-FM_BLOC20",
+      location_id == 32338 ~ "QC-FM_BLOC23",
+      location_id == 32320 ~ "QC-FM_BLOC05",
+      TRUE ~ location
+    ),
+    location_id = case_when(
+      location_id == 32326 ~ 182108,
+      location_id == 32335 ~ 182131,
+      location_id == 32338 ~ 182140,
+      location_id == 32320 ~ 182100,
+      TRUE ~ location_id
+    )
+  )
+
+## 4.2 Update identifiers for ECCC-EB tasks moved between projects ----
+# The four private main reports are supplied outside this repository. Locate
+# them by project ID so the script does not depend on project-name spelling or
+# accented characters in filenames.
+eccc_report_directory <- normalizePath(args[6], mustWork = TRUE)
+eccc_report_files <- list.files(
+  eccc_report_directory,
+  pattern = "_main_report[.]csv$",
+  recursive = TRUE,
+  full.names = TRUE
+)
+expected_eccc_projects <- c(1327L, 1393L, 4417L, 4482L)
+
+selected_eccc_reports <- vapply(
+  expected_eccc_projects,
+  function(project_id) {
+    matches <- eccc_report_files[
+      grepl(
+        paste0("ECCC-EB_", project_id, "_reports"),
+        eccc_report_files,
+        fixed = TRUE
+      )
+    ]
+
+    if (length(matches) != 1) {
+      stop(
+        "Expected exactly one ECCC-EB main report for project ",
+        project_id,
+        "; found ",
+        length(matches),
+        ".",
+        call. = FALSE
+      )
+    }
+
+    matches[[1]]
+  },
+  character(1)
+)
+
+eccc_reports <- purrr::map_dfr(
+  selected_eccc_reports,
+  function(report_path) {
+    read.csv(report_path, as.is = TRUE) %>%
+      mutate(
+        recording_date_time = lubridate::ymd_hms(
+          recording_date_time,
+          tz = "UTC"
+        )
+      )
+  }
+)
+
+required_eccc_columns <- c(
+  "tag_id", "species_code", "individual_order", "abundance",
+  "vocalization", "detection_time", "project_id", "location",
+  "location_id", "recording_date_time", "task_id"
+)
+missing_eccc_columns <- setdiff(required_eccc_columns, names(eccc_reports))
+
+if (length(missing_eccc_columns) > 0) {
+  stop(
+    "ECCC-EB reports are missing required columns: ",
+    paste(missing_eccc_columns, collapse = ", "),
+    call. = FALSE
+  )
+}
+
+dataset_eccc_joined <- dataset_eccc_locations %>%
+  left_join(
+    eccc_reports %>% select(all_of(required_eccc_columns)),
+    by = join_by(
+      location,
+      recording_date_time,
+      species_code,
+      individual_order,
+      abundance,
+      vocalization,
+      detection_time
+    ),
+    suffix = c("_old", "_new")
+  )
+
+dataset_eccc <- dataset_eccc_joined %>%
+  mutate(
+    tag_id = coalesce(tag_id_new, tag_id_old),
+    project_id = coalesce(project_id_new, project_id_old),
+    task_id = coalesce(task_id_new, task_id_old),
+    location_id = coalesce(location_id_new, location_id_old)
+  ) %>%
+  select(
+    -tag_id_old, -tag_id_new,
+    -project_id_old, -project_id_new,
+    -task_id_old, -task_id_new,
+    -location_id_old, -location_id_new
+  )
+
+rm(
+  dataset_remove_2, dataset_eccc_locations, dataset_eccc_joined,
+  eccc_report_files, selected_eccc_reports, eccc_reports
+)
+
+################################################################################
+#### 5. Clean up species list in tags
+
+## 5.1 Convert some species codes for consistency ----
+dataset_update <- dataset_eccc %>%
   # Convert GRAJ to CAJA.
   mutate(
     species_common_name = if_else(
@@ -217,7 +358,7 @@ dataset_update <- dataset_remove_2 %>%
     )
   )
 
-## 4.2 Add species and project metadata ----
+## 5.2 Add species and project metadata ----
 wt_species <- wt_get_species()
 wt_projects <- wt_get_projects(sensor = "ARU")
 
@@ -229,7 +370,7 @@ dataset_metadata <- dataset_update %>%
     by = "project_id"
   )
 
-## 4.3 Remove non-animal tags ----
+## 5.3 Remove non-animal tags ----
 dataset_filter <- dataset_metadata %>%
   filter(
     species_class != "ABIOTIC" &
@@ -243,9 +384,18 @@ dataset_filter <- dataset_metadata %>%
     species_scientific_name = species_scientific_name.x
   )
 
-# Remove excess datasets.
-rm(dataset_remove_2, dataset_update, dataset_metadata, wt_species)
+# Remove repeated detections of the same species individual and vocalization
+# within a task, retaining the earliest detection.
+dataset_filter <- dataset_filter %>%
+  group_by(
+    project_id, task_id, species_common_name, individual_order, vocalization
+  ) %>%
+  slice_min(order_by = detection_time, n = 1, with_ties = FALSE) %>%
+  ungroup()
 
-## 4.4 Save final filtered dataset ----
-save(dataset_filter, wt_projects, file = args[6])
+# Remove excess datasets.
+rm(dataset_eccc, dataset_update, dataset_metadata, wt_species)
+
+## 5.4 Save final filtered dataset ----
+save(dataset_filter, wt_projects, file = args[7])
 

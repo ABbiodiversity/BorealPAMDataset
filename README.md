@@ -39,8 +39,9 @@ scripts are run, and output locations are passed explicitly to the scripts.
 
 Running the complete workflow requires access to the relevant WildTrax
 projects and the external project-selection, spatial, eBird, HawkEars,
-manual-review, exclusion, and manuscript-metadata files. Audio processing also
-requires Python, FFmpeg, and FFprobe.
+manual-review, exclusion, ECCC-EB task-migration reports, and
+manuscript-metadata files. Audio processing also requires Python, FFmpeg, and
+FFprobe.
 
 The scripts preserve the analytical and sampling decisions used to construct
 the published dataset. They are retained primarily as a transparent record of
