@@ -1,21 +1,25 @@
-# This script downloads the WildTrax reports used to construct the Boreal PAM
-# dataset. It consolidates the former general and CWS-PRA download scripts.
-#
-# Run from the repository root with:
-# Rscript scripts/00_download_wildtrax.R project_selection.csv output_directory
-#
-# The project-selection CSV is maintained outside this repository and contains
-# organization_name, project_id, and use_in_paper. Downloaded reports and logs
-# are also written outside the repository.
+# Download the WildTrax reports used to construct the dataset.
+# Set dataset_group to "main" or "cws_pra" before running.
 
 library(wildrtrax)
 library(dplyr)
 library(stringr)
 library(purrr)
 
-args <- commandArgs(trailingOnly = TRUE)
-project_selection_file <- args[1]
-output_directory <- args[2]
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+input_dir <- file.path(pipeline_dir, "inputs")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+
+dataset_group <- "main"
+
+project_selection_file <- file.path(
+  input_dir,
+  paste0("project_selection_", dataset_group, ".csv")
+)
+
+dir.create(input_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(intermediate_dir, recursive = TRUE, showWarnings = FALSE)
 
 # Get projects list from partner organizations ----
 projects_selected <- read.csv(project_selection_file) %>%
@@ -27,6 +31,18 @@ wt_auth()
 
 # Get all ARU projects in WildTrax ----
 projects_all <- wt_get_projects("ARU")
+
+# Save the metadata snapshots used by the later scripts.
+write.csv(
+  projects_all,
+  file.path(input_dir, "wt_projects.csv"),
+  row.names = FALSE
+)
+write.csv(
+  wt_get_species(),
+  file.path(input_dir, "wt_species.csv"),
+  row.names = FALSE
+)
 
 # Get all projects identified for use by the partner organizations.
 # Keeping the organization in the join prevents project IDs from one
@@ -112,7 +128,7 @@ combined_df <- main_download$data
 
 saveRDS(
   combined_df,
-  file.path(output_directory, "combined_wt_download_main.rds")
+  file.path(intermediate_dir, paste0("wt_", dataset_group, ".rds"))
 )
 
 # Filter out recordings shorter than 178 seconds and methods not used in the
@@ -121,16 +137,19 @@ filter_df <- combined_df %>%
   filter(task_duration > 178) %>%
   filter(task_method %in% c("1SPT", "1SPM"))
 
-filter_df_test <- filter_df %>%
-  filter(is_complete = TRUE)
-
 saveRDS(
   filter_df,
-  file.path(output_directory, "filtered_wt_download_main.rds")
+  file.path(
+    intermediate_dir,
+    paste0("wt_", dataset_group, "_filtered.rds")
+  )
 )
 write.csv(
   main_download$log,
-  file.path(output_directory, "main_download_log.csv"),
+  file.path(
+    intermediate_dir,
+    paste0("download_log_main_", dataset_group, ".csv")
+  ),
   row.names = FALSE
 )
 
@@ -141,7 +160,10 @@ combined_df_rec <- recording_download$data
 
 saveRDS(
   combined_df_rec,
-  file.path(output_directory, "combined_wt_download_recording.rds")
+  file.path(
+    intermediate_dir,
+    paste0("wt_recordings_", dataset_group, ".rds")
+  )
 )
 
 # Filter out recordings shorter than 178 seconds and methods not used in the
@@ -154,11 +176,17 @@ filter_df_rec <- combined_df_rec %>%
 
 saveRDS(
   filter_df_rec,
-  file.path(output_directory, "filtered_wt_download_recording.rds")
+  file.path(
+    intermediate_dir,
+    paste0("wt_recordings_", dataset_group, "_filtered.rds")
+  )
 )
 write.csv(
   recording_download$log,
-  file.path(output_directory, "recording_download_log.csv"),
+  file.path(
+    intermediate_dir,
+    paste0("download_log_recordings_", dataset_group, ".csv")
+  ),
   row.names = FALSE
 )
 
@@ -169,10 +197,12 @@ combined_df_tag <- tag_download$data
 
 saveRDS(
   combined_df_tag,
-  file.path(output_directory, "combined_wt_download_tag.rds")
+  file.path(
+    intermediate_dir,
+    paste0("wt_tags_", dataset_group, ".rds")
+  )
 )
 
-###### Check before running!
 # Filter out recordings shorter than 178 seconds and methods not used in the
 # dataset, then save the dataframe.
 filter_df_tag <- combined_df_tag %>%
@@ -182,11 +212,17 @@ filter_df_tag <- combined_df_tag %>%
 
 saveRDS(
   filter_df_tag,
-  file.path(output_directory, "filtered_wt_download_tag.rds")
+  file.path(
+    intermediate_dir,
+    paste0("wt_tags_", dataset_group, "_filtered.rds")
+  )
 )
 write.csv(
   tag_download$log,
-  file.path(output_directory, "tag_download_log.csv"),
+  file.path(
+    intermediate_dir,
+    paste0("download_log_tags_", dataset_group, ".csv")
+  ),
   row.names = FALSE
 )
 

@@ -1,12 +1,5 @@
-"""Clip downloaded MP3/FLAC recordings and create FLAC release files.
+"""Clip downloaded recordings to three minutes without changing format."""
 
-This consolidates the three original audio-processing programs. It recursively
-finds MP3 and FLAC recordings, clips recordings longer than 180 seconds,
-converts MP3 files to FLAC, preserves the folder structure, skips existing
-outputs, and writes a processing log.
-"""
-
-import argparse
 import csv
 import shutil
 import subprocess
@@ -15,31 +8,20 @@ from pathlib import Path
 from tqdm import tqdm
 
 
-# ==========================================
-# COMMAND-LINE CONFIGURATION
-# ==========================================
+# Paths and settings
+DATA_DIR = Path(r"G:\Shared drives\ABMI_Acoustics\Datasets\CanAvian Dataset\Data")
+PIPELINE_DIR = DATA_DIR / "BorealPAMDataset"
+INPUT_DIR = PIPELINE_DIR / "audio" / "raw"
+REPOSITORY_DIR = DATA_DIR.parent / "dataset_repository"
+OUTPUT_DIR = REPOSITORY_DIR / "recordings_3min"
 
-parser = argparse.ArgumentParser()
-parser.add_argument("input_directory", type=Path)
-parser.add_argument("output_directory", type=Path)
-parser.add_argument("--clip-length", type=float, default=180.0)
-parser.add_argument("--ffmpeg", default="ffmpeg")
-parser.add_argument("--ffprobe", default="ffprobe")
-args = parser.parse_args()
-
-INPUT_DIR = args.input_directory
-OUTPUT_DIR = args.output_directory
-CLIP_LENGTH = args.clip_length
-FFMPEG = args.ffmpeg
-FFPROBE = args.ffprobe
+CLIP_LENGTH = 180.0
+FFMPEG = "ffmpeg"
+FFPROBE = "ffprobe"
 
 RECURSIVE = True
 SKIP_EXISTING = True
 
-
-# ==========================================
-# GET AUDIO DURATION
-# ==========================================
 
 def get_duration(path):
     command = [
@@ -63,11 +45,9 @@ def get_duration(path):
         return None
 
 
-# ==========================================
-# CLIP AND/OR CONVERT TO FLAC
-# ==========================================
+def clip_audio(input_path, output_path, clip_length):
+    codec = "copy" if input_path.suffix.lower() == ".mp3" else "flac"
 
-def make_flac(input_path, output_path, clip_length):
     command = [
         FFMPEG,
         "-hide_banner",
@@ -78,7 +58,7 @@ def make_flac(input_path, output_path, clip_length):
         "-t", str(int(clip_length)),
         "-i", str(input_path),
         "-map", "0:a:0",
-        "-c:a", "flac",
+        "-c:a", codec,
         str(output_path),
     ]
 
@@ -95,10 +75,6 @@ def make_flac(input_path, output_path, clip_length):
     except Exception as error:
         return False, str(error)
 
-
-# ==========================================
-# SETUP
-# ==========================================
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -117,18 +93,14 @@ print(f"Output directory: {OUTPUT_DIR}")
 print(f"Audio files found: {len(audio_files)}")
 
 
-# ==========================================
-# PROCESS FILES
-# ==========================================
-
 log = []
 
 for input_path in tqdm(audio_files, desc="Processing audio files", unit="file"):
     relative_path = input_path.relative_to(INPUT_DIR)
 
-    # All release files use the FLAC extension.
-    output_path = (OUTPUT_DIR / relative_path).with_suffix(".flac")
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    # The selected recording names are unique, so the subset folders used for
+    # downloading are not retained in the dataset repository.
+    output_path = OUTPUT_DIR / input_path.name
 
     # Skip files already processed.
     if SKIP_EXISTING and output_path.exists():
@@ -141,29 +113,24 @@ for input_path in tqdm(audio_files, desc="Processing audio files", unit="file"):
         log.append((str(relative_path), "error", "ffprobe_failed"))
         continue
 
-    # Existing FLAC files at or below 180 seconds can be copied directly.
-    if input_path.suffix.lower() == ".flac" and duration <= CLIP_LENGTH:
+    # Files at or below 180 seconds can be copied directly.
+    if duration <= CLIP_LENGTH:
         shutil.copy2(input_path, output_path)
-        log.append((str(relative_path), "copied_short_flac", duration))
+        log.append((str(relative_path), "copied_short", duration))
         continue
 
-    # Longer FLAC files are clipped and MP3 files are converted to FLAC. The
-    # -t option also limits short MP3s without extending their duration.
-    ok, error = make_flac(input_path, output_path, CLIP_LENGTH)
+    # Longer files retain their original MP3 or FLAC format.
+    ok, error = clip_audio(input_path, output_path, CLIP_LENGTH)
 
     if ok:
         new_duration = get_duration(output_path)
-        action = "converted_mp3" if input_path.suffix.lower() == ".mp3" else "clipped_flac"
+        action = f"clipped_{input_path.suffix.lower().lstrip('.')}"
         log.append((str(relative_path), action, new_duration))
     else:
         log.append((str(relative_path), "failed", error))
 
 
-# ==========================================
-# SAVE LOG
-# ==========================================
-
-log_path = OUTPUT_DIR / "audio_processing_log.csv"
+log_path = REPOSITORY_DIR / "audio_processing_log.csv"
 
 with open(log_path, "w", newline="", encoding="utf-8") as log_file:
     writer = csv.writer(log_file)

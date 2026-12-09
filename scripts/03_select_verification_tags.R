@@ -1,34 +1,40 @@
-# This script identifies tags for manual verification. It first prepares eBird
-# Status and Trends occurrence products, identifies annotations outside expected
-# occurrence, and then uses HawkEars scores to restrict the verification list.
-#
-# It consolidates 3a_eBirdVerificationData.R and the two former verification
-# selection scripts. The original numbered sections and exploratory checks are
-# retained below.
-#
-# Run from the repository root with:
-# Rscript scripts/03_select_verification_tags.R selected_dataset.Rdata \
-#   ABA_checklist.csv ebird_data_directory hawkears_scores.csv output.csv
+# Select tags for manual verification using eBird and HawkEars information.
+# Set dataset_group to "main" or "cws_pra" before running.
 
 library(tidyverse)
 library(ebirdst)
 library(auk)
 library(terra)
 library(sf)
-library(wildrtrax)
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+input_dir <- file.path(pipeline_dir, "inputs")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+review_dir <- file.path(pipeline_dir, "manual_review")
+ebird_data_directory <- file.path(pipeline_dir, "eBird")
 
-args <- commandArgs(trailingOnly = TRUE)
+dataset_group <- "main"
 
 # Load selected dataset ----
-load(args[1])
+load(file.path(
+  intermediate_dir,
+  paste0("selected_dataset_", dataset_group, ".RData")
+))
 
-# Login to WildTrax. Credentials are set outside this repository.
-wt_auth()
+aba_checklist_file <- file.path(input_dir, "ABA_Checklist-8.14.csv")
+hawkears_scores_file <- if (dataset_group == "main") {
+  file.path(data_dir, "HE_output", "scores.csv")
+} else {
+  file.path(data_dir, "HE_output-2026-07", "scores.csv")
+}
+verification_output_file <- file.path(
+  review_dir,
+  paste0("verification_candidates_", dataset_group, ".csv")
+)
+wt_species <- read.csv(file.path(input_dir, "wt_species.csv"))
 
-aba_checklist_file <- args[2]
-ebird_data_directory <- args[3]
-hawkears_scores_file <- args[4]
-verification_output_file <- args[5]
+dir.create(review_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(ebird_data_directory, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 # 1. Get eBird occurrence rasters ####
@@ -66,10 +72,7 @@ nabirds <- read.csv(aba_checklist_file, skip = 4) %>%
     )
   )
 
-## 1b. Get the eBird codes ----
-codes <- get_ebird_taxonomy()
-
-## 1c. Make to-do list ----
+## 1b. Make to-do list ----
 all <- nabirds %>%
   left_join(ebirdst_runs %>% mutate(available = 1)) %>%
   arrange(species)
@@ -77,7 +80,10 @@ all <- nabirds %>%
 # Keep the species list beside the verification output for provenance.
 write.csv(
   all,
-  file.path(dirname(verification_output_file), "eBirdSpeciesList.csv"),
+  file.path(
+    intermediate_dir,
+    paste0("eBird_species_list_", dataset_group, ".csv")
+  ),
   row.names = FALSE
 )
 
@@ -248,7 +254,7 @@ ebird_na_spp <- all %>%
   dplyr::filter(is.na(common_name)) %>%
   dplyr::select(species) %>%
   rename(species_code = species) %>%
-  inner_join(wildrtrax::wt_get_species()) %>%
+  inner_join(wt_species) %>%
   dplyr::filter(species_class == "AVES")
 
 ebird_na <- tags_clean %>%
@@ -313,7 +319,7 @@ verif_todo <- ebird %>%
   dplyr::filter(score < 0.2) %>%
   left_join(recordings_use) %>%
   inner_join(
-    wildrtrax::wt_get_species() %>%
+    wt_species %>%
       dplyr::filter(
         species_class == "AVES",
         str_sub(species_common_name, 1, 12) != "Unidentified"

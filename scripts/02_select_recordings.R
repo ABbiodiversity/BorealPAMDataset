@@ -1,24 +1,27 @@
-# This script selects recordings for the dataset. It first prioritizes
-# recordings with existing verified or rated tags, samples one recording per
-# location and time-of-day stratum, spatially thins locations with a 2 km grid,
-# clips tags to the first 180 seconds, and attaches recording URLs.
-#
-# This consolidates the former general and CWS-PRA selection scripts; the same
-# code can be run with either set of external inputs.
-#
-# Run from the repository root with:
-# Rscript scripts/02_select_recordings.R recordings.rds filtered_main.rds \
-#   filtered_recording.rds selected_dataset.Rdata
+# Select and spatially thin recordings for the dataset.
+# Set dataset_group to "main" or "cws_pra" before running.
 
 library(tidyverse)
 library(dggridR)
 
-args <- commandArgs(trailingOnly = TRUE)
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+
+dataset_group <- "main"
+
+dir.create(intermediate_dir, recursive = TRUE, showWarnings = FALSE)
 
 # Get the things ----
-recordings <- readRDS(args[1])
+recordings <- readRDS(file.path(
+  intermediate_dir,
+  paste0("prepared_recordings_", dataset_group, ".rds")
+))
 
-tags <- readRDS(args[2]) %>%
+tags <- readRDS(file.path(
+  intermediate_dir,
+  paste0("wt_", dataset_group, "_filtered.rds")
+)) %>%
   dplyr::select(
     recording_id, task_id, species_code:tag_rating, observer_id
   )
@@ -131,7 +134,10 @@ ggplot(every3) +
 
 ################################################################################
 # Add recording_URL to dataset ----
-filter_df_rec <- readRDS(args[3])
+filter_df_rec <- readRDS(file.path(
+  intermediate_dir,
+  paste0("wt_recordings_", dataset_group, "_filtered.rds")
+))
 
 recordings_use <- every3 %>%
   left_join(
@@ -142,5 +148,12 @@ recordings_use <- every3 %>%
   unique()
 
 # Save datasets ----
-save(recordings_use, tags_use, file = args[4])
+save(
+  recordings_use,
+  tags_use,
+  file = file.path(
+    intermediate_dir,
+    paste0("selected_dataset_", dataset_group, ".RData")
+  )
+)
 

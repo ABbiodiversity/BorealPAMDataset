@@ -1,54 +1,160 @@
 # Boreal PAM Dataset
 
-This repository contains the scripts used to download, select, quality-check,
-and tidy the passive acoustic monitoring data described in the associated
-[dataset manuscript](https://docs.google.com/document/d/1ZG4OdennJSf9ZrQmj0AhPJ9cC0zT-FSMCJ6fw5fz9RQ/edit?tab=t.0#heading=h.bxn1zgca8i1y).
+This repository contains the scripts used to construct and summarize the
+Boreal passive acoustic monitoring dataset. It is a code-only repository. All
+inputs, intermediate files, tables, figures, and audio are stored outside the
+repository under:
 
-The workflow assembles recordings and annotations from WildTrax, applies the
-temporal and spatial selection criteria used for the dataset, selects tags for
-manual verification and rating, applies the resulting QA/QC decisions, prepares
-the final metadata, and processes the selected audio for release.
+```text
+G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data
+```
+
+The scripts use this path directly so they can be run from the repository root
+without command-line arguments.
+
+## Recommended rerun for the dataset paper
+
+The historical recording selection and manual review are already complete.
+For a reproducible paper rerun, begin with the two selected-data checkpoints
+and run:
+
+```text
+Rscript scripts/06_finalize_dataset.R
+Rscript scripts/07_make_tables_figures.R
+```
+
+Steps 08 and 09 are only needed when the release audio must be downloaded and
+processed again. Steps 00–05 document how the historical checkpoints and
+review files were produced; they require live services and, in Step 05, human
+review.
 
 ## Workflow
 
-The scripts are numbered in their intended order:
-
 | Step | Script | Purpose |
 |---:|---|---|
-| 1 | `00_download_wildtrax.R` | Download and combine the required WildTrax reports. |
-| 2 | `01_prepare_recordings.R` | Prepare recording metadata and apply temporal and spatial eligibility rules. |
-| 3 | `02_select_recordings.R` | Sample and spatially thin recordings for the dataset. |
-| 4 | `03_select_verification_tags.R` | Use eBird and HawkEars information to select tags for manual verification. |
-| 5 | `04_select_rating_tags.R` | Select tags for manual quality rating. |
-| 6 | `05_prepare_manual_review.R` | Prepare media and tracking tables for manual review. |
-| 7 | `06_finalize_dataset.R` | Apply reviews, exclusions, and taxonomic harmonization to create the final dataset. |
-| 8 | `07_make_tables_figures.R` | Produce manuscript summaries, tables, and the dataset map. |
-| 9 | `08_download_audio.R` | Download the selected recordings. |
-| 10 | `09_process_audio.py` | Clip recordings and create the FLAC files used for release. |
+| 00 | `00_download_wildtrax.R` | Download WildTrax reports and save metadata snapshots. |
+| 01 | `01_prepare_recordings.R` | Apply spatial and temporal recording filters. |
+| 02 | `02_select_recordings.R` | Select and spatially thin recordings. |
+| 03 | `03_select_verification_tags.R` | Select tags for manual verification. |
+| 04 | `04_select_rating_tags.R` | Select tags for manual quality rating. |
+| 05 | `05_prepare_manual_review.R` | Download manual-review media and make tracking files. |
+| 06 | `06_finalize_dataset.R` | Apply reviews and exclusions and create the final dataset. |
+| 07 | `07_make_tables_figures.R` | Create manuscript tables, release metadata, and the map. |
+| 08 | `08_download_audio.R` | Download the selected recordings. |
+| 09 | `09_process_audio.py` | Clip recordings to three minutes while retaining MP3 or FLAC format. |
 
-The required command-line arguments are documented at the top of each script.
-The two recording-selection inputs used historically (the main collection and
-CWS-PRA collection) are processed by the same consolidated selection script.
+Steps 00–05 contain a `dataset_group` setting near the top. Run them once with
+`dataset_group <- "main"` and once with `dataset_group <- "cws_pra"` when both
+collections need to be rebuilt. Rating was historically completed for the main
+collection only.
 
-## External inputs and outputs
+## Shared-drive layout
 
-This is a code-only repository. It does not contain credentials, private
-database connections, source data, manual-review files, downloaded recordings,
-or generated outputs. These are supplied from external locations when the
-scripts are run, and output locations are passed explicitly to the scripts.
+The scripts create generated folders as needed. Static inputs should be placed
+as follows:
 
-Running the complete workflow requires access to the relevant WildTrax
-projects and the external project-selection, spatial, eBird, HawkEars,
-manual-review, exclusion, ECCC-EB task-migration reports, and
-manuscript-metadata files. Audio processing also requires Python, FFmpeg, and
-FFprobe.
+```text
+Data/
+├── boreal_canada.shp                         # plus .dbf, .prj, and .shx
+├── bcr_canada.shp                            # plus .dbf, .prj, and .shx
+├── HE_output/scores.csv
+├── HE_output-2026-07/scores.csv
+├── Rating&Verification/
+│   ├── Rating/ratings.csv
+│   └── Verification/verifications-20261012.csv
+└── BorealPAMDataset/
+    ├── inputs/
+    │   ├── ABA_Checklist-8.14.csv
+    │   ├── project_selection_main.csv
+    │   ├── project_selection_cws_pra.csv
+    │   ├── location_exclusions.csv
+    │   ├── project_metadata.xlsx
+    │   ├── wt_projects.csv
+    │   ├── wt_species.csv
+    │   └── eccc_reports/
+    │       ├── 1327_main_report.csv
+    │       ├── 1393_main_report.csv
+    │       ├── 4417_main_report.csv
+    │       └── 4482_main_report.csv
+    ├── intermediate/
+    ├── manual_review/
+    ├── eBird/
+    ├── results/
+    └── audio/
+```
 
-The scripts preserve the analytical and sampling decisions used to construct
-the published dataset. They are retained primarily as a transparent record of
-the data-processing workflow rather than as a turnkey software package.
+The project-selection files are only required for Step 00. Each contains
+`organization_name`, `project_id`, and `use_in_paper`; selected rows have
+`use_in_paper` equal to `Y`.
+
+`wt_projects.csv` and `wt_species.csv` are snapshots rather than credentials.
+Step 00 creates both after WildTrax authentication. For the current rerun,
+`wt_projects.csv` can be copied from the original `wt_projects_table.csv`.
+`wt_species.csv` must contain the columns returned by `wt_get_species()`.
+
+## Existing files to copy or rename
+
+The minimum Step 06 inputs from the original repository are:
+
+| Existing file | Shared-drive destination |
+|---|---|
+| `Outputs/2_selected_dataset.Rdata` | `BorealPAMDataset/intermediate/selected_dataset_main.RData` |
+| `Outputs/2_selected_dataset_2026-07-17_CWS-PRA.Rdata` | `BorealPAMDataset/intermediate/selected_dataset_cws_pra.RData` |
+| `Data_WildTrax/Org_project_inc_metadata-2026-04/CWS-NOR_LocationstoExclude_20260819.csv` | `BorealPAMDataset/inputs/location_exclusions.csv` |
+| `Data_WildTrax/Org_project_inc_metadata-2026-04/wt_projects_table.csv` | `BorealPAMDataset/inputs/wt_projects.csv` |
+| `Data_WildTrax/Org_project_inc_metadata-2026-04/_bioacoustics_projects_metadata-ALL.xlsx` | `BorealPAMDataset/inputs/project_metadata.xlsx` |
+| Four numeric ECCC-EB main reports | `BorealPAMDataset/inputs/eccc_reports/` |
+
+To restart at Step 01 instead, also copy these existing WildTrax reports:
+
+| Existing file in `Data/` | Shared-drive destination |
+|---|---|
+| `filtered_wt_download_2026-05-22.rds` | `BorealPAMDataset/intermediate/wt_main_filtered.rds` |
+| `filtered_wt_download_recs_2026-05-22.rds` | `BorealPAMDataset/intermediate/wt_recordings_main_filtered.rds` |
+| `filtered_wt_download_2026-07-17.rds` | `BorealPAMDataset/intermediate/wt_cws_pra_filtered.rds` |
+| `filtered_wt_download_recs_2026-07-17.rds` | `BorealPAMDataset/intermediate/wt_recordings_cws_pra_filtered.rds` |
+
+The ABA checklist used by Step 03 is not currently present at its former shared
+drive location. It is not needed for the recommended Step 06 rerun.
+
+## Data objects produced
+
+The main intermediate objects are:
+
+- `prepared_recordings_main.rds` and `prepared_recordings_cws_pra.rds`
+- `selected_dataset_main.RData` and `selected_dataset_cws_pra.RData`, each
+  containing `recordings_use` and `tags_use`
+- verification and rating candidate CSVs and the private review media under
+  `manual_review/`
+
+Step 06 writes `results/boreal_pam_dataset.RData`, containing:
+
+- `dataset_filter`: the final tag-level dataset
+- `wt_projects`: the WildTrax project metadata snapshot
+
+Step 07 writes these files under `results/tables_figures/`:
+
+- `dataset_totals.csv`
+- `organization_counts.csv`
+- `project_counts.csv`
+- `table_1.csv` through `table_4.csv`
+- `table_tags_meta.csv`
+- `table_recordings_meta.csv`
+- `dataset_locations.png`
+
+Step 08 writes raw recordings and download logs under `audio/`. Step 09 writes
+the clipped files to `dataset_repository/recordings_3min/` and writes
+`audio_processing_log.csv` beside that folder. MP3 files remain MP3 and FLAC
+files remain FLAC.
+
+## Credentials and private connections
+
+WildTrax credentials are read by `wt_auth()` from the user's environment and
+are never stored here. Step 08 also requires the environment variable
+`WILDTRAX_CONNECTION_SCRIPT` to point to a private R script that creates a DBI
+connection named `con`.
 
 ## Citation
 
-Please cite the associated dataset manuscript and data publication when using
-this workflow or the resulting dataset. Full citation details will be added
-when available.
+Please cite the associated dataset manuscript and data publication. Full
+citation details will be added when available.

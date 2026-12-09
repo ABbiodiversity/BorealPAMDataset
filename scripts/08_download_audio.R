@@ -1,13 +1,5 @@
-# This script refreshes recording URLs from the WildTrax database and downloads
-# the recordings in the final dataset. It retains the original database query,
-# four-way download split, and result parsing.
-#
-# The database connection script is private and is sourced from outside this
-# repository; it must create an object named `con`.
-#
-# Run from the repository root with:
-# Rscript scripts/08_download_audio.R final_dataset.Rdata \
-#   private_connection_script.R output_directory
+# Refresh the recording URLs and download the selected audio.
+# WILDTRAX_CONNECTION_SCRIPT must point to a private script that creates `con`.
 
 library(DBI)
 library(RPostgres)
@@ -16,15 +8,22 @@ library(glue)
 library(stringr)
 library(wildrtrax)
 
-args <- commandArgs(trailingOnly = TRUE)
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+results_dir <- file.path(pipeline_dir, "results")
+output_directory <- file.path(pipeline_dir, "audio")
+connection_script <- Sys.getenv("WILDTRAX_CONNECTION_SCRIPT")
 
 # Read in connection settings from the private WildTrax backend functions
 # project.
-source(args[2])
+if (connection_script == "") {
+  stop("Set WILDTRAX_CONNECTION_SCRIPT before running this script.")
+}
+source(connection_script)
 
 # Read in output from Script 6.
-load(args[1])
-output_directory <- args[3]
+load(file.path(results_dir, "boreal_pam_dataset.RData"))
+dir.create(output_directory, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 # 1. Get list of recording IDs ----

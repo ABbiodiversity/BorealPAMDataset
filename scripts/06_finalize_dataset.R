@@ -1,70 +1,73 @@
-# 1. This script combines the downloaded selected datasets (the first dataset
-#    is all organizations except CWS-PRA; the second is CWS-PRA only).
-# 2. It updates tag verifications and ratings based on secondary work completed
-#    by the authors.
-# 3. It removes recordings from organizations that did not give final approval,
-#    and removes sensitive locations or species identified by partners.
-# 4. It reconciles ECCC-EB locations and identifiers that changed after tasks
-#    were moved between WildTrax projects.
-# 5. It combines species that were tagged differently in different datasets
-#    (Gray Jay/Canada Jay, Myrtle/Yellow-rumped Warbler, Common/Wilson's Snipe).
-# 6. It removes repeated detections of the same tagged individual, adds
-#    WildTrax metadata, and saves the final dataset.
-#
-# The same consolidated selection script (02_select_recordings.R) was used to
-# create both selected inputs; separate inputs are retained here because that is
-# how the released dataset was assembled historically.
-#
-# Run from the repository root with:
-# Rscript scripts/06_finalize_dataset.R selected_main.Rdata \
-#   selected_cwspra.Rdata ratings.csv verifications.csv \
-#   private_location_exclusions.csv private_eccc_report_directory \
-#   final_dataset.Rdata
+# Combine the two selected datasets, apply manual review and partner
+# exclusions, reconcile ECCC-EB identifiers, and save the final dataset.
 
 library(dplyr)
-library(purrr)
-library(stringr)
-library(readr)
-library(readxl)
-library(wildrtrax)
 library(lubridate)
 
-args <- commandArgs(trailingOnly = TRUE)
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+input_dir <- file.path(pipeline_dir, "inputs")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+results_dir <- file.path(pipeline_dir, "results")
 
-if (length(args) != 7) {
-  stop(
-    paste(
-      "Usage: Rscript scripts/06_finalize_dataset.R",
-      "selected_main.Rdata selected_cwspra.Rdata ratings.csv",
-      "verifications.csv private_location_exclusions.csv",
-      "private_eccc_report_directory final_dataset.Rdata"
-    ),
-    call. = FALSE
+selected_main_file <- file.path(
+  intermediate_dir,
+  "selected_dataset_main.RData"
+)
+selected_cwspra_file <- file.path(
+  intermediate_dir,
+  "selected_dataset_cws_pra.RData"
+)
+ratings_file <- file.path(
+  data_dir,
+  "Rating&Verification",
+  "Rating",
+  "ratings.csv"
+)
+verifications_file <- file.path(
+  data_dir,
+  "Rating&Verification",
+  "Verification",
+  "verifications-20261012.csv"
+)
+location_exclusions_file <- file.path(input_dir, "location_exclusions.csv")
+eccc_report_directory <- file.path(input_dir, "eccc_reports")
+wt_species_file <- file.path(input_dir, "wt_species.csv")
+wt_projects_file <- file.path(input_dir, "wt_projects.csv")
+output_file <- file.path(results_dir, "boreal_pam_dataset.RData")
+
+dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
+
+load_selected_checkpoint <- function(path) {
+  checkpoint <- new.env()
+  load(path, envir = checkpoint)
+  list(
+    recordings = checkpoint$recordings_use,
+    tags = checkpoint$tags_use
   )
 }
-
-# Credentials are set outside this repository.
-wt_auth()
 
 ################################################################################
 #### 1. Load and organize selected dataset
 
 ## 1.1 Load datasets ----
 # Load dataset of everything besides CWS-PRA and rename.
-selected_main <- new.env()
-load(args[1], envir = selected_main)
-recordings_select_most <- selected_main$recordings_use
-tags_select_most <- selected_main$tags_use
+selected_main <- load_selected_checkpoint(
+  selected_main_file
+)
+recordings_select_most <- selected_main$recordings
+tags_select_most <- selected_main$tags
 
 # Load CWS-PRA dataset and combine everything.
-selected_cwspra <- new.env()
-load(args[2], envir = selected_cwspra)
-
-recordings_select_all <- rbind(
-  recordings_select_most,
-  selected_cwspra$recordings_use
+selected_cwspra <- load_selected_checkpoint(
+  selected_cwspra_file
 )
-tags_select_all <- rbind(tags_select_most, selected_cwspra$tags_use)
+
+recordings_select_all <- bind_rows(
+  recordings_select_most,
+  selected_cwspra$recordings
+)
+tags_select_all <- bind_rows(tags_select_most, selected_cwspra$tags)
 
 # Adjust project_id for the ABMI OSM 2022 project because it changed in
 # WildTrax after the initial download.
@@ -81,8 +84,8 @@ recordings_select_all <- recordings_select_all %>%
 #### 2. Update tag verifications and ratings based on secondary author work
 
 # Import verification and rating CSVs.
-ratings <- read.csv(args[3])
-verifications <- read.csv(args[4])
+ratings <- read.csv(ratings_file)
+verifications <- read.csv(verifications_file)
 
 # Update dataset tag ratings from secondary rating work.
 tags_update_rating <- tags_select_all %>%
@@ -120,7 +123,11 @@ verifications_unknown <- verifications %>%
 
 ## 2.2 Combine recordings and tags into one master selected dataset ----
 dataset <- tags_final %>%
-  left_join(recordings_select_all, by = "task_id") %>%
+  left_join(
+    recordings_select_all,
+    by = "task_id",
+    relationship = "many-to-one"
+  ) %>%
   select(-"recording_id.y") %>%
   rename(recording_id = recording_id.x)
 
@@ -137,7 +144,7 @@ rm(
 ####    after dataset selection
 
 ## 3.1 Remove sensitive locations identified by CWS-NOR partners ----
-locations_remove_CWS_NOR <- read.csv(args[5])
+locations_remove_CWS_NOR <- read.csv(location_exclusions_file)
 
 # Remove CWS-ATL and BSC-SK because final permission was not confirmed, remove
 # CWS-NOR partner-excluded locations, and remove the BU project requested by
@@ -186,56 +193,9 @@ dataset_eccc_locations <- dataset_remove_2 %>%
   )
 
 ## 4.2 Update identifiers for ECCC-EB tasks moved between projects ----
-# The four private main reports are supplied outside this repository. Locate
-# them by project ID so the script does not depend on project-name spelling or
-# accented characters in filenames.
-eccc_report_directory <- normalizePath(args[6], mustWork = TRUE)
-eccc_report_files <- list.files(
+selected_eccc_reports <- file.path(
   eccc_report_directory,
-  pattern = "_main_report[.]csv$",
-  recursive = TRUE,
-  full.names = TRUE
-)
-expected_eccc_projects <- c(1327L, 1393L, 4417L, 4482L)
-
-selected_eccc_reports <- vapply(
-  expected_eccc_projects,
-  function(project_id) {
-    matches <- eccc_report_files[
-      grepl(
-        paste0("ECCC-EB_", project_id, "_reports"),
-        eccc_report_files,
-        fixed = TRUE
-      )
-    ]
-
-    if (length(matches) != 1) {
-      stop(
-        "Expected exactly one ECCC-EB main report for project ",
-        project_id,
-        "; found ",
-        length(matches),
-        ".",
-        call. = FALSE
-      )
-    }
-
-    matches[[1]]
-  },
-  character(1)
-)
-
-eccc_reports <- purrr::map_dfr(
-  selected_eccc_reports,
-  function(report_path) {
-    read.csv(report_path, as.is = TRUE) %>%
-      mutate(
-        recording_date_time = lubridate::ymd_hms(
-          recording_date_time,
-          tz = "UTC"
-        )
-      )
-  }
+  paste0(c(1327, 1393, 4417, 4482), "_main_report.csv")
 )
 
 required_eccc_columns <- c(
@@ -243,15 +203,12 @@ required_eccc_columns <- c(
   "vocalization", "detection_time", "project_id", "location",
   "location_id", "recording_date_time", "task_id"
 )
-missing_eccc_columns <- setdiff(required_eccc_columns, names(eccc_reports))
 
-if (length(missing_eccc_columns) > 0) {
-  stop(
-    "ECCC-EB reports are missing required columns: ",
-    paste(missing_eccc_columns, collapse = ", "),
-    call. = FALSE
+eccc_reports <- lapply(selected_eccc_reports, read.csv, as.is = TRUE) %>%
+  bind_rows() %>%
+  mutate(
+    recording_date_time = ymd_hms(recording_date_time, tz = "UTC")
   )
-}
 
 dataset_eccc_joined <- dataset_eccc_locations %>%
   left_join(
@@ -284,7 +241,7 @@ dataset_eccc <- dataset_eccc_joined %>%
 
 rm(
   dataset_remove_2, dataset_eccc_locations, dataset_eccc_joined,
-  eccc_report_files, selected_eccc_reports, eccc_reports
+  selected_eccc_reports, eccc_reports
 )
 
 ################################################################################
@@ -359,8 +316,8 @@ dataset_update <- dataset_eccc %>%
   )
 
 ## 5.2 Add species and project metadata ----
-wt_species <- wt_get_species()
-wt_projects <- wt_get_projects(sensor = "ARU")
+wt_species <- read.csv(wt_species_file)
+wt_projects <- read.csv(wt_projects_file)
 
 dataset_metadata <- dataset_update %>%
   left_join(wt_species, by = "species_code") %>%
@@ -384,18 +341,33 @@ dataset_filter <- dataset_metadata %>%
     species_scientific_name = species_scientific_name.x
   )
 
-# Remove repeated detections of the same species individual and vocalization
-# within a task, retaining the earliest detection.
+# In 1SPM tasks only, remove repeated detections of the same species individual
+# and vocalization within a task, retaining the earliest detection. Preserve
+# every tag from other task methods and retain the original row order.
 dataset_filter <- dataset_filter %>%
+  mutate(.source_row = row_number())
+
+dataset_1spm <- dataset_filter %>%
+  filter(task_method == "1SPM") %>%
   group_by(
     project_id, task_id, species_common_name, individual_order, vocalization
   ) %>%
   slice_min(order_by = detection_time, n = 1, with_ties = FALSE) %>%
   ungroup()
 
+dataset_other_methods <- dataset_filter %>%
+  filter(is.na(task_method) | task_method != "1SPM")
+
+dataset_filter <- bind_rows(dataset_1spm, dataset_other_methods) %>%
+  arrange(.source_row) %>%
+  select(-.source_row)
+
 # Remove excess datasets.
-rm(dataset_eccc, dataset_update, dataset_metadata, wt_species)
+rm(
+  dataset_eccc, dataset_update, dataset_metadata, dataset_1spm,
+  dataset_other_methods, wt_species
+)
 
 ## 5.4 Save final filtered dataset ----
-save(dataset_filter, wt_projects, file = args[7])
+save(dataset_filter, wt_projects, file = output_file)
 

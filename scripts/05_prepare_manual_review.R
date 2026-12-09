@@ -1,10 +1,5 @@
-# This script refreshes WildTrax tag reports, obtains clip and spectrogram URLs,
-# downloads media for verification and rating, and writes the tracking sheets
-# used by reviewers.
-#
-# Run from the repository root with:
-# Rscript scripts/05_prepare_manual_review.R verification.csv rating.csv \
-#   filtered_main.rds private_output_directory
+# Download the clips and spectrograms used for manual review.
+# Set dataset_group to "main" or "cws_pra" before running.
 
 library(wildrtrax)
 library(dplyr)
@@ -12,7 +7,15 @@ library(stringr)
 library(purrr)
 library(curl)
 
-args <- commandArgs(trailingOnly = TRUE)
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+review_dir <- file.path(pipeline_dir, "manual_review")
+
+dataset_group <- "main"
+root <- file.path(review_dir, dataset_group)
+
+dir.create(root, recursive = TRUE, showWarnings = FALSE)
 
 # Login ----
 # Credentials are set outside this repository.
@@ -20,13 +23,21 @@ wt_auth()
 
 ################################################################################
 # 1. Get the lists of tags for verification and rating ----
-verif <- read.csv(args[1])
-rate <- read.csv(args[2])
+verif <- read.csv(file.path(
+  review_dir,
+  paste0("verification_candidates_", dataset_group, ".csv")
+))
+rate <- read.csv(file.path(
+  review_dir,
+  paste0("rating_candidates_", dataset_group, ".csv")
+))
 
 ################################################################################
 # 2. Get the combined dataset ----
-filter_df <- readRDS(args[3])
-root <- args[4]
+filter_df <- readRDS(file.path(
+  intermediate_dir,
+  paste0("wt_", dataset_group, "_filtered.rds")
+))
 
 ################################################################################
 # 3. Get the list of projects we need ----

@@ -1,11 +1,5 @@
-# This script takes the filtered main and recording reports and whittles them
-# down to a dataframe of recordings. It calculates sunrise and sunset times,
-# labels recordings as sunrise, dawn, sunset, night, or day, assigns BCRs, and
-# restricts the data to the Canadian boreal zone and the target date window.
-#
-# Run from the repository root with:
-# Rscript scripts/01_prepare_recordings.R filtered_main.rds \
-#   filtered_recording.rds boreal_boundary.shp bcr_boundary.shp output.rds
+# Prepare recording metadata and apply the spatial and temporal filters.
+# Set dataset_group to "main" or "cws_pra" before running.
 
 library(tidyverse)
 library(wildrtrax)
@@ -19,12 +13,28 @@ library(rnaturalearth)
 library(rnaturalearthdata)
 library(ggplot2)
 
-args <- commandArgs(trailingOnly = TRUE)
-filter_df <- readRDS(args[1])
-rec_df <- readRDS(args[2])
-boreal_canada <- st_read(args[3])
-bcr <- read_sf(args[4])
-output_file <- args[5]
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+
+dataset_group <- "main"
+
+filter_df <- readRDS(file.path(
+  intermediate_dir,
+  paste0("wt_", dataset_group, "_filtered.rds")
+))
+rec_df <- readRDS(file.path(
+  intermediate_dir,
+  paste0("wt_recordings_", dataset_group, "_filtered.rds")
+))
+boreal_canada <- st_read(file.path(data_dir, "boreal_canada.shp"), quiet = TRUE)
+bcr <- read_sf(file.path(data_dir, "bcr_canada.shp"))
+output_file <- file.path(
+  intermediate_dir,
+  paste0("prepared_recordings_", dataset_group, ".rds")
+)
+
+dir.create(intermediate_dir, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 # Debugged version of the WildTrax TMTT replacement function ----

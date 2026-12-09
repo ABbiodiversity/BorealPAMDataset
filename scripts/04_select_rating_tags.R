@@ -1,23 +1,26 @@
-# This script selects tags for manual quality rating. It retains the historical
-# sampling code used to create the released dataset, including its original
-# exploratory plots and sampling behavior.
-#
-# Run from the repository root with:
-# Rscript scripts/04_select_rating_tags.R selected_dataset.Rdata output.csv
+# Select tags for manual quality rating.
+# Set dataset_group to "main" or "cws_pra" before running.
 
 library(tidyverse)
 library(terra)
 library(sf)
 library(GGally)
-library(wildrtrax)
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+input_dir <- file.path(pipeline_dir, "inputs")
+intermediate_dir <- file.path(pipeline_dir, "intermediate")
+review_dir <- file.path(pipeline_dir, "manual_review")
 
-args <- commandArgs(trailingOnly = TRUE)
+dataset_group <- "main"
 
 # Load dataset ----
-load(args[1])
+load(file.path(
+  intermediate_dir,
+  paste0("selected_dataset_", dataset_group, ".RData")
+))
+wt_species <- read.csv(file.path(input_dir, "wt_species.csv"))
 
-# Login. Credentials are set outside this repository.
-wt_auth()
+dir.create(review_dir, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 # 1. Select existing rated tags ----
@@ -213,7 +216,7 @@ tags_rating <- rbind(tags_select, tags_extra) %>%
       dplyr::select(recording_id, latitude, longitude, bcr)
   ) %>%
   inner_join(
-    wildrtrax::wt_get_species() %>%
+    wt_species %>%
       dplyr::filter(
         str_sub(species_common_name, 1, 12) != "Unidentified",
         str_length(species_code) == 4,
@@ -240,5 +243,9 @@ hist(tags_rating$rms_peak_dbfs)
 
 ################################################################################
 # 10. Save ----
-write.csv(tags_rating, args[2], row.names = FALSE)
+write.csv(
+  tags_rating,
+  file.path(review_dir, paste0("rating_candidates_", dataset_group, ".csv")),
+  row.names = FALSE
+)
 

@@ -1,37 +1,27 @@
-# This script creates the summary statistics and manuscript tables from the
-# final dataset, then produces the spatial distribution figure.
-#
-# It contains the reporting portion of 7_DatasetSummaryForMS.R together with
-# the original 8_Figures.R map code.
-#
-# Run from the repository root with:
-# Rscript scripts/07_make_tables_figures.R final_dataset.Rdata \
-#   project_metadata.xlsx sheet_name boreal_boundary.shp output_directory
+# Create manuscript summaries, release metadata tables, and the dataset map.
 
 library(tidyverse)
 library(readxl)
 library(sf)
 
-args <- commandArgs(trailingOnly = TRUE)
-
-if (length(args) != 5) {
-  stop(
-    paste(
-      "Usage: Rscript scripts/07_make_tables_figures.R",
-      "final_dataset.Rdata project_metadata.xlsx sheet_name",
-      "boreal_boundary.shp output_directory"
-    ),
-    call. = FALSE
-  )
-}
+data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
+pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+input_dir <- file.path(pipeline_dir, "inputs")
+results_dir <- file.path(pipeline_dir, "results")
+output_directory <- file.path(results_dir, "tables_figures")
 
 ################################################################################
 #### 1. Load final dataset and project metadata
-load(args[1])
-project_meta_manual <- read_excel(args[2], sheet = args[3])
-boreal_canada <- st_read(args[4]) %>%
+load(file.path(results_dir, "boreal_pam_dataset.RData"))
+project_meta_manual <- read_excel(
+  file.path(input_dir, "project_metadata.xlsx"),
+  sheet = "combined_w_vlookup"
+)
+boreal_canada <- st_read(
+  file.path(data_dir, "boreal_canada.shp"),
+  quiet = TRUE
+) %>%
   st_transform(crs = 4326)
-output_directory <- args[5]
 dir.create(output_directory, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
@@ -367,11 +357,13 @@ write_csv(table_4, file.path(output_directory, "table_4.csv"))
 ################################################################################
 #### 6. Create release metadata tables for tags and recordings
 
-# The audio release contains FLAC files. Reconstruct the name used by the audio
-# download and processing stages while applying the same location-name cleanup
-# as the downloader.
+# Reconstruct the filename used by the audio scripts. WildTrax media URLs end
+# in the downloaded file type, which is either MP3 or FLAC.
 dataset_release <- dataset_filter %>%
   mutate(
+    recording_file_type = tolower(
+      tools::file_ext(sub("[?].*$", "", recording_url))
+    ),
     recording_name = paste0(
       str_replace_all(location, ":", "."),
       "_",
@@ -380,7 +372,8 @@ dataset_release <- dataset_filter %>%
         "%Y%m%d_%H%M%S",
         tz = "UTC"
       ),
-      ".flac"
+      ".",
+      recording_file_type
     )
   )
 
@@ -394,9 +387,9 @@ table_tags <- dataset_release %>%
 
 table_recordings <- dataset_release %>%
   select(
-    task_id, recording_name, organization, project, project_id, location,
-    location_id, latitude, longitude, recording_date_time, task_duration,
-    task_method, task_noise
+    task_id, recording_name, recording_file_type, organization, project,
+    project_id, location, location_id, latitude, longitude,
+    recording_date_time, task_duration, task_method, task_noise
   ) %>%
   distinct()
 
