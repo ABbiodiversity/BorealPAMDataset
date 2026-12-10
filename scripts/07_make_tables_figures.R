@@ -83,16 +83,86 @@ rm(
 
 ## 2.2 Dataset contributions by data steward ----
 organization_labels <- tribble(
-  ~organization, ~data_steward,
-  "ABMI", "Alberta Biodiversity Monitoring Institute",
-  "BSC-NF", "Birds Canada - Newfoundland",
-  "BU", "Bioacoustic Unit",
-  "CWS-NOR", "Environment and Climate Change Canada, Canadian Wildlife Service - Northern Region",
-  "CWS-ONT", "Environment and Climate Change Canada, Canadian Wildlife Service - Ontario Region",
-  "CWS-PAC", "Environment and Climate Change Canada, Canadian Wildlife Service - Pacific Region",
-  "CWS-PRA", "Environment and Climate Change Canada, Canadian Wildlife Service - Prairie Region",
-  "ECCC-EB", "Environment and Climate Change Canada, Wildlife Research Division - Eastern Boreal",
-  "SCF-QUE", "Environment and Climate Change Canada, Canadian Wildlife Service - Quebec Region"
+  ~organization, ~data_steward, ~research_goal,
+  "ABMI",
+  "Alberta Biodiversity Monitoring Institute (ABMI)",
+  paste(
+    "Monitor and track biodiversity across Alberta using standardized,",
+    "scientifically defensible methods, including assessing ecological",
+    "change associated with oil sands development."
+  ),
+  "BSC-NF",
+  "Birds Canada",
+  paste(
+    "Advance bird conservation by mapping the distribution and abundance",
+    "of breeding birds in Newfoundland through large-scale monitoring."
+  ),
+  "BU",
+  "Bioacoustic Unit",
+  paste(
+    "Advance the use of passive acoustic monitoring for wildlife",
+    "conservation by studying how boreal bird and other vocal wildlife",
+    "communities vary across environmental gradients, disturbances, and",
+    "management practices."
+  ),
+  "CWS-NOR",
+  paste(
+    "Environment and Climate Change Canada - Canadian Wildlife Service,",
+    "Northern Region"
+  ),
+  paste(
+    "Monitor the distribution, abundance, habitat associations, trends,",
+    "and responses to environmental change of migratory birds and other",
+    "vocal wildlife across northern Canada to inform conservation,",
+    "land-use planning, and community-based monitoring."
+  ),
+  "CWS-ONT",
+  paste(
+    "Environment and Climate Change Canada - Canadian Wildlife Service,",
+    "Ontario Region"
+  ),
+  paste(
+    "Monitor the distribution, abundance, habitat associations, and trends",
+    "of Ontario's breeding birds through atlas surveys and strategic boreal",
+    "sampling to inform conservation and regional assessment."
+  ),
+  "CWS-PAC",
+  paste(
+    "Environment and Climate Change Canada - Canadian Wildlife Service,",
+    "Pacific Region"
+  ),
+  paste(
+    "Monitor boreal and high-elevation songbirds in the Pacific Region to",
+    "improve knowledge of their distribution, status, and conservation",
+    "needs."
+  ),
+  "CWS-PRA",
+  paste(
+    "Environment and Climate Change Canada - Canadian Wildlife Service,",
+    "Prairie Region"
+  ),
+  paste(
+    "Monitor boreal birds and other wildlife across the Prairie Region to",
+    "assess status and trends, cumulative effects of land use and climate",
+    "change, and the outcomes of habitat management and restoration."
+  ),
+  "ECCC-EB",
+  "Environment and Climate Change Canada - Science and Technology Branch",
+  paste(
+    "Produce scientific knowledge on how forest development and management,",
+    "including old-growth dynamics, pre-commercial thinning, and spruce",
+    "budworm treatments, affect eastern boreal bird communities."
+  ),
+  "SCF-QUE",
+  paste(
+    "Environment and Climate Change Canada - Service canadien de la faune,",
+    "Quebec Region"
+  ),
+  paste(
+    "Monitor the diversity and relative abundance of breeding birds and",
+    "other detectable wildlife across Quebec's boreal region to fill",
+    "monitoring gaps and guide conservation."
+  )
 )
 
 table_dataset_contributions <- dataset_filter %>%
@@ -116,33 +186,10 @@ table_dataset_contributions <- dataset_filter %>%
     )
   ) %>%
   select(
-    data_steward, organization_code = organization, source_projects,
-    locations, recordings, annotations, recording_years
+    data_steward, organization_code = organization, research_goal,
+    source_projects, locations, recordings, annotations, recording_years
   ) %>%
   arrange(organization_code)
-
-table_dataset_contributions <- bind_rows(
-  table_dataset_contributions,
-  dataset_filter %>%
-    summarise(
-      data_steward = "Total",
-      organization_code = "",
-      source_projects = n_distinct(project_id),
-      locations = n_distinct(location_id),
-      recordings = n_distinct(recording_id),
-      annotations = n_distinct(tag_id),
-      first_year = min(lubridate::year(recording_date_time), na.rm = TRUE),
-      last_year = max(lubridate::year(recording_date_time), na.rm = TRUE)
-    ) %>%
-    mutate(
-      recording_years = if_else(
-        first_year == last_year,
-        as.character(first_year),
-        paste(first_year, last_year, sep = "-")
-      )
-    ) %>%
-    select(-first_year, -last_year)
-)
 
 rm(organization_labels)
 
