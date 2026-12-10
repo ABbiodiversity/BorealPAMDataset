@@ -81,9 +81,9 @@ rm(
   ms_species_counts_unidentified
 )
 
-## 2.2 Dataset contributions by data steward ----
-organization_labels <- tribble(
-  ~organization, ~data_steward, ~research_goal,
+## 2.2 Dataset contributions by organization ----
+organization_names <- tribble(
+  ~organization, ~organization_name, ~research_goal,
   "ABMI",
   "Alberta Biodiversity Monitoring Institute (ABMI)",
   paste(
@@ -177,7 +177,7 @@ table_dataset_contributions <- dataset_filter %>%
     last_year = max(recording_year, na.rm = TRUE),
     .groups = "drop"
   ) %>%
-  left_join(organization_labels, by = "organization") %>%
+  left_join(organization_names, by = "organization") %>%
   mutate(
     recording_years = if_else(
       first_year == last_year,
@@ -186,12 +186,12 @@ table_dataset_contributions <- dataset_filter %>%
     )
   ) %>%
   select(
-    data_steward, organization_code = organization, research_goal,
+    organization_name, organization_code = organization, research_goal,
     source_projects, locations, recordings, annotations, recording_years
   ) %>%
   arrange(organization_code)
 
-rm(organization_labels)
+rm(organization_names)
 
 ## 2.3 Project counts ----
 # Count recordings by organization and project.
@@ -622,7 +622,7 @@ main_map <- ggplot() +
     expand = FALSE,
     datum = NA
   ) +
-  labs(colour = "Contributing data steward") +
+  labs(colour = "Contributing organization") +
   guides(
     colour = guide_legend(
       nrow = 3,
