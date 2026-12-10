@@ -541,8 +541,7 @@ main_map <- ggplot() +
   geom_sf(
     data = boreal_map,
     fill = "#DCECCF",
-    colour = "#4F6F52",
-    linewidth = 0.45
+    colour = NA
   ) +
   geom_sf(
     data = bcr_map,
@@ -603,8 +602,7 @@ inset_map <- ggplot() +
   geom_sf(
     data = boreal_inset,
     fill = "#DCECCF",
-    colour = "#4F6F52",
-    linewidth = 0.3
+    colour = NA
   ) +
   geom_sf(
     data = locations_final,
