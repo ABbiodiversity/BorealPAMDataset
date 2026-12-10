@@ -3,6 +3,8 @@
 library(tidyverse)
 library(readxl)
 library(sf)
+library(rnaturalearth)
+library(patchwork)
 
 data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
 pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
@@ -402,19 +404,172 @@ write_csv(
 ################################################################################
 #### 7. Dataset spatial distribution figure
 
-# Retain one row per recording so tags do not overplot the same point.
-recordings_final <- dataset_filter %>%
-  distinct(recording_id, .keep_all = TRUE)
+# Retain one row per location and convert the points to spatial data.
+locations_final <- dataset_filter %>%
+  distinct(location_id, .keep_all = TRUE) %>%
+  st_as_sf(coords = c("longitude", "latitude"), crs = 4326, remove = FALSE)
 
-dataset_map <- ggplot(recordings_final) +
-  geom_sf(data = boreal_canada, fill = "white") +
-  geom_point(aes(x = longitude, y = latitude, colour = organization))
+# Prepare the North American context and represented Bird Conservation Regions.
+north_america <- ne_countries(
+  continent = "North America",
+  scale = "small",
+  returnclass = "sf"
+)
+bcr_canada <- st_read(
+  file.path(data_dir, "bcr_canada.shp"),
+  quiet = TRUE
+)
+
+map_crs <- st_crs(bcr_canada)
+boreal_map <- boreal_canada %>%
+  st_transform(map_crs) %>%
+  st_simplify(dTolerance = 5000)
+locations_map <- st_transform(locations_final, map_crs)
+north_america_map <- st_transform(north_america, map_crs)
+
+bcr_map <- bcr_canada %>%
+  filter(name_en %in% unique(locations_final$bcr)) %>%
+  st_simplify(dTolerance = 5000)
+
+bcr_labels <- bcr_map %>%
+  st_crop(st_bbox(boreal_map)) %>%
+  group_by(bcr_lbl) %>%
+  summarize() %>%
+  st_point_on_surface()
+
+boreal_inset <- st_transform(boreal_map, 4326)
+
+# Use a fixed, colour-blind-friendly palette and a west-to-east legend order.
+organization_order <- c(
+  "CWS-PAC", "CWS-NOR", "ABMI", "CWS-PRA", "BU",
+  "CWS-ONT", "ECCC-EB", "SCF-QUE", "BSC-NF"
+)
+organization_colours <- c(
+  "CWS-PAC" = "#4477AA",
+  "CWS-NOR" = "#66CCEE",
+  "ABMI" = "#228833",
+  "CWS-PRA" = "#CCBB44",
+  "BU" = "#EE6677",
+  "CWS-ONT" = "#AA3377",
+  "ECCC-EB" = "#BBBBBB",
+  "SCF-QUE" = "#000000",
+  "BSC-NF" = "#EE7733"
+)
+locations_map <- locations_map %>%
+  mutate(organization = factor(organization, levels = organization_order))
+
+map_bbox <- st_bbox(boreal_map)
+x_padding <- (map_bbox[["xmax"]] - map_bbox[["xmin"]]) * 0.02
+y_padding <- (map_bbox[["ymax"]] - map_bbox[["ymin"]]) * 0.04
+
+main_map <- ggplot() +
+  geom_sf(
+    data = north_america_map,
+    fill = "#F2F0EB",
+    colour = "#B8B8B8",
+    linewidth = 0.2
+  ) +
+  geom_sf(
+    data = boreal_map,
+    fill = "#DCECCF",
+    colour = "#4F6F52",
+    linewidth = 0.45
+  ) +
+  geom_sf(
+    data = bcr_map,
+    fill = NA,
+    colour = "#777777",
+    linewidth = 0.35
+  ) +
+  geom_sf(
+    data = locations_map,
+    aes(colour = organization),
+    size = 0.55,
+    alpha = 0.7
+  ) +
+  geom_sf_text(
+    data = bcr_labels,
+    aes(label = bcr_lbl),
+    colour = "#4D4D4D",
+    size = 2.5,
+    fontface = "bold",
+    check_overlap = TRUE
+  ) +
+  scale_colour_manual(
+    values = organization_colours,
+    breaks = organization_order,
+    drop = FALSE
+  ) +
+  coord_sf(
+    crs = map_crs,
+    xlim = c(map_bbox[["xmin"]] - x_padding, map_bbox[["xmax"]] + x_padding),
+    ylim = c(map_bbox[["ymin"]] - y_padding, map_bbox[["ymax"]] + y_padding),
+    expand = FALSE,
+    datum = NA
+  ) +
+  labs(colour = "Contributing data steward") +
+  guides(
+    colour = guide_legend(
+      nrow = 3,
+      byrow = TRUE,
+      override.aes = list(size = 2.5, alpha = 1)
+    )
+  ) +
+  theme_void() +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_text(face = "bold", size = 9),
+    legend.text = element_text(size = 8),
+    legend.key.width = grid::unit(1.2, "lines"),
+    plot.margin = margin(6, 6, 6, 6)
+  )
+
+inset_map <- ggplot() +
+  geom_sf(
+    data = north_america,
+    fill = "#F2F0EB",
+    colour = "#B8B8B8",
+    linewidth = 0.2
+  ) +
+  geom_sf(
+    data = boreal_inset,
+    fill = "#DCECCF",
+    colour = "#4F6F52",
+    linewidth = 0.3
+  ) +
+  geom_sf(
+    data = locations_final,
+    colour = "#333333",
+    size = 0.12,
+    alpha = 0.5
+  ) +
+  coord_sf(
+    xlim = c(-170, -45),
+    ylim = c(15, 85),
+    expand = FALSE
+  ) +
+  theme_void() +
+  theme(
+    panel.border = element_rect(colour = "#777777", fill = NA, linewidth = 0.4),
+    plot.background = element_rect(fill = "white", colour = NA)
+  )
+
+dataset_map <- main_map +
+  inset_element(
+    inset_map,
+    left = 0.70,
+    bottom = 0.70,
+    right = 0.99,
+    top = 0.99,
+    align_to = "panel"
+  )
 
 ggsave(
   file.path(output_directory, "dataset_locations.png"),
   dataset_map,
-  width = 10,
-  height = 7,
-  dpi = 300
+  width = 11,
+  height = 7.5,
+  dpi = 300,
+  bg = "white"
 )
 
