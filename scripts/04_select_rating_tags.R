@@ -5,8 +5,9 @@ library(tidyverse)
 library(terra)
 library(sf)
 library(GGally)
-data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
-pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+canavian_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset"
+data_dir <- file.path(canavian_dir, "Data")
+pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 input_dir <- file.path(pipeline_dir, "inputs")
 intermediate_dir <- file.path(pipeline_dir, "intermediate")
 review_dir <- file.path(pipeline_dir, "manual_review")

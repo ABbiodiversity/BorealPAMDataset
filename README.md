@@ -6,7 +6,7 @@ inputs, intermediate files, tables, figures, and audio are stored outside the
 repository under:
 
 ```text
-G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data
+G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset
 ```
 
 The scripts use this path directly so they can be run from the repository root
@@ -54,15 +54,16 @@ The scripts create generated folders as needed. Static inputs should be placed
 as follows:
 
 ```text
-Data/
-├── boreal_canada.shp                         # plus .dbf, .prj, and .shx
-├── bcr_canada.shp                            # plus .dbf, .prj, and .shx
-├── HE_output/scores.csv
-├── HE_output-2026-07/scores.csv
-├── Rating&Verification/
-│   ├── Rating/ratings.csv
-│   └── Verification/verifications-20261012.csv
-└── BorealPAMDataset/
+CanAvian Dataset/
+├── Data/
+│   ├── boreal_canada.shp                     # plus .dbf, .prj, and .shx
+│   ├── bcr_canada.shp                        # plus .dbf, .prj, and .shx
+│   ├── HE_output/scores.csv
+│   ├── HE_output-2026-07/scores.csv
+│   └── Rating&Verification/
+│       ├── Rating/ratings.csv
+│       └── Verification/verifications-20261012.csv
+├── BorealPAMDataset/
     ├── inputs/
     │   ├── ABA_Checklist-8.14.csv
     │   ├── project_selection_main.csv
@@ -81,6 +82,9 @@ Data/
     ├── eBird/
     ├── results/
     └── audio/
+└── Dataset/
+    ├── recordings_3min/
+    └── audio_processing_log.csv
 ```
 
 The project-selection files are only required for Step 00. Each contains
@@ -95,6 +99,8 @@ Step 00 creates both after WildTrax authentication. For the current rerun,
 ## Existing files to copy or rename
 
 The minimum Step 06 inputs from the original repository are:
+
+All shared-drive destinations below are relative to `CanAvian Dataset/`.
 
 | Existing file | Shared-drive destination |
 |---|---|
@@ -135,17 +141,17 @@ Step 06 writes `results/boreal_pam_dataset.RData`, containing:
 Step 07 writes these files under `results/tables_figures/`:
 
 - `dataset_totals.csv`
-- `organization_counts.csv`
-- `project_counts.csv`
-- `table_1.csv` through `table_4.csv`
+- `manuscript_table_1_dataset_contributions.csv`
+- `manuscript_table_2_taxonomic_coverage.csv`
+- `supplementary_data_s1_project_metadata.csv`
 - `table_tags_meta.csv`
 - `table_recordings_meta.csv`
 - `dataset_locations.png`
 
 Step 08 writes raw recordings and download logs under `audio/`. Step 09 writes
-the clipped files to `dataset_repository/recordings_3min/` and writes
-`audio_processing_log.csv` beside that folder. MP3 files remain MP3 and FLAC
-files remain FLAC.
+the clipped files to `Dataset/recordings_3min/` and writes
+`Dataset/audio_processing_log.csv`. MP3 files remain MP3 and FLAC files remain
+FLAC.
 
 ## Credentials and private connections
 

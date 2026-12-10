@@ -7,8 +7,9 @@ library(stringr)
 library(purrr)
 library(curl)
 
-data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
-pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+canavian_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset"
+data_dir <- file.path(canavian_dir, "Data")
+pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 intermediate_dir <- file.path(pipeline_dir, "intermediate")
 review_dir <- file.path(pipeline_dir, "manual_review")
 

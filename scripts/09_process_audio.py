@@ -9,10 +9,11 @@ from tqdm import tqdm
 
 
 # Paths and settings
-DATA_DIR = Path(r"G:\Shared drives\ABMI_Acoustics\Datasets\CanAvian Dataset\Data")
-PIPELINE_DIR = DATA_DIR / "BorealPAMDataset"
+CANAVIAN_DIR = Path(r"G:\Shared drives\ABMI_Acoustics\Datasets\CanAvian Dataset")
+DATA_DIR = CANAVIAN_DIR / "Data"
+PIPELINE_DIR = CANAVIAN_DIR / "BorealPAMDataset"
 INPUT_DIR = PIPELINE_DIR / "audio" / "raw"
-REPOSITORY_DIR = DATA_DIR.parent / "dataset_repository"
+REPOSITORY_DIR = CANAVIAN_DIR / "Dataset"
 OUTPUT_DIR = REPOSITORY_DIR / "recordings_3min"
 
 CLIP_LENGTH = 180.0

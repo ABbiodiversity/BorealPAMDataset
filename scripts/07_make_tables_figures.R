@@ -6,8 +6,9 @@ library(sf)
 library(rnaturalearth)
 library(patchwork)
 
-data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
-pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+canavian_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset"
+data_dir <- file.path(canavian_dir, "Data")
+pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 input_dir <- file.path(pipeline_dir, "inputs")
 results_dir <- file.path(pipeline_dir, "results")
 output_directory <- file.path(results_dir, "tables_figures")
@@ -80,48 +81,70 @@ rm(
   ms_species_counts_unidentified
 )
 
-## 2.2 Organization counts for reporting to partners ----
-# Count recordings by organization.
-counts_org_rec <- dataset_filter %>%
-  group_by(organization) %>%
-  summarise(
-    num_recordings_used = n_distinct(recording_id),
-    .groups = "drop"
-  )
-
-# Count tags by organization.
-counts_org_tag <- dataset_filter %>%
-  group_by(organization) %>%
-  summarise(
-    num_tags_used = n_distinct(tag_id),
-    .groups = "drop"
-  )
-
-# Count locations by organization.
-counts_org_locations <- dataset_filter %>%
-  group_by(organization) %>%
-  summarise(
-    num_locations_used = n_distinct(location_id),
-    .groups = "drop"
-  )
-
-# Count projects by organization.
-counts_org_projects <- dataset_filter %>%
-  group_by(organization) %>%
-  summarise(
-    num_projects_used = n_distinct(project_id),
-    .groups = "drop"
-  )
-
-# Combine into a single organization table.
-ms_summary_counts_org <- counts_org_projects %>%
-  left_join(counts_org_rec, by = "organization") %>%
-  left_join(counts_org_tag, by = "organization") %>%
-  left_join(counts_org_locations, by = "organization")
-
-rm(
-  counts_org_rec, counts_org_tag, counts_org_locations, counts_org_projects
+## 2.2 Dataset contributions by data steward ----
+organization_labels <- tribble(
+  ~organization, ~data_steward,
+  "ABMI", "Alberta Biodiversity Monitoring Institute",
+  "BSC-NF", "Birds Canada - Newfoundland",
+  "BU", "Bioacoustic Unit",
+  "CWS-NOR", "Environment and Climate Change Canada, Canadian Wildlife Service - Northern Region",
+  "CWS-ONT", "Environment and Climate Change Canada, Canadian Wildlife Service - Ontario Region",
+  "CWS-PAC", "Environment and Climate Change Canada, Canadian Wildlife Service - Pacific Region",
+  "CWS-PRA", "Environment and Climate Change Canada, Canadian Wildlife Service - Prairie Region",
+  "ECCC-EB", "Environment and Climate Change Canada, Wildlife Research Division - Eastern Boreal",
+  "SCF-QUE", "Environment and Climate Change Canada, Canadian Wildlife Service - Quebec Region"
 )
+
+table_dataset_contributions <- dataset_filter %>%
+  mutate(recording_year = lubridate::year(recording_date_time)) %>%
+  group_by(organization) %>%
+  summarise(
+    source_projects = n_distinct(project_id),
+    locations = n_distinct(location_id),
+    recordings = n_distinct(recording_id),
+    annotations = n_distinct(tag_id),
+    first_year = min(recording_year, na.rm = TRUE),
+    last_year = max(recording_year, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  left_join(organization_labels, by = "organization") %>%
+  mutate(
+    recording_years = if_else(
+      first_year == last_year,
+      as.character(first_year),
+      paste(first_year, last_year, sep = "-")
+    )
+  ) %>%
+  select(
+    data_steward, organization_code = organization, source_projects,
+    locations, recordings, annotations, recording_years
+  ) %>%
+  arrange(organization_code)
+
+table_dataset_contributions <- bind_rows(
+  table_dataset_contributions,
+  dataset_filter %>%
+    summarise(
+      data_steward = "Total",
+      organization_code = "",
+      source_projects = n_distinct(project_id),
+      locations = n_distinct(location_id),
+      recordings = n_distinct(recording_id),
+      annotations = n_distinct(tag_id),
+      first_year = min(lubridate::year(recording_date_time), na.rm = TRUE),
+      last_year = max(lubridate::year(recording_date_time), na.rm = TRUE)
+    ) %>%
+    mutate(
+      recording_years = if_else(
+        first_year == last_year,
+        as.character(first_year),
+        paste(first_year, last_year, sep = "-")
+      )
+    ) %>%
+    select(-first_year, -last_year)
+)
+
+rm(organization_labels)
 
 ## 2.3 Project counts ----
 # Count recordings by organization and project.
@@ -215,7 +238,7 @@ project_all <- project_meta_calc %>%
   left_join(
     ms_summary_counts_proj %>%
       select(
-        project_id, num_recordings_project, num_recordings_used,
+        project_id, organization, num_recordings_project, num_recordings_used,
         num_tags_used, num_locations_used
       ),
     by = "project_id"
@@ -237,7 +260,7 @@ project_all <- project_meta_calc %>%
     )
   ) %>%
   select(
-    organization_name, project_name, project_id,
+    organization, project_name, project_id, project_status,
     Partner_organizations_and_groups, Research_goal_of_project,
     Deployment_description, Recording_equipment, Sampling_rate_Hz,
     date_range, time_of_day, task_method, Amphibians_annotated,
@@ -250,32 +273,51 @@ project_all <- project_meta_calc %>%
 rm(project_meta_calc, project_meta_manual, wt_projects)
 
 ################################################################################
-#### 5. Create tables for manuscript
+#### 5. Create manuscript and supplementary tables
 
-## 5.1 Generate tables ----
-# Table 1.
-table_1 <- project_all %>%
-  select(
-    organization_name, project_name, project_id,
-    Partner_organizations_and_groups, Research_goal_of_project,
-    num_recordings_project, num_recordings_used,
-    wildtrax_recordings_available, wildtrax_data_available
-  )
+## 5.1 Create taxonomic coverage table ----
+taxonomic_group_order <- c(
+  "Wild birds", "Wild mammals", "Wild amphibians", "Domestic species",
+  "Unidentified species groups"
+)
 
-# Table 2.
-table_2 <- project_all %>%
-  select(
-    organization_name, project_name, project_id, Deployment_description,
-    Recording_equipment, Sampling_rate_Hz, date_range, time_of_day
-  )
+table_taxonomic_coverage <- dataset_filter %>%
+  mutate(
+    taxonomic_group = case_when(
+      grepl("Domestic", species_common_name, ignore.case = TRUE) ~
+        "Domestic species",
+      grepl("Unidentified", species_common_name, ignore.case = TRUE) ~
+        "Unidentified species groups",
+      species_class == "AVES" ~ "Wild birds",
+      species_class == "MAMMALIA" ~ "Wild mammals",
+      species_class == "AMPHIBIA" ~ "Wild amphibians",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  filter(!is.na(taxonomic_group)) %>%
+  group_by(taxonomic_group) %>%
+  summarise(
+    unique_species_or_groups = n_distinct(species_code),
+    annotations = n_distinct(tag_id),
+    verified_annotations = n_distinct(tag_id[tag_is_verified %in% TRUE]),
+    .groups = "drop"
+  ) %>%
+  arrange(match(taxonomic_group, taxonomic_group_order))
 
-# Table 3.
-table_3 <- project_all %>%
-  select(
-    organization_name, project_name, project_id, task_method,
-    Amphibians_annotated, Mammals_annotated, Validation_methods,
-    Validation_in_Wildtrax
-  )
+table_taxonomic_coverage <- bind_rows(
+  table_taxonomic_coverage,
+  table_taxonomic_coverage %>%
+    summarise(
+      taxonomic_group = "Total",
+      unique_species_or_groups = sum(unique_species_or_groups),
+      annotations = sum(annotations),
+      verified_annotations = sum(verified_annotations)
+    )
+)
+
+rm(taxonomic_group_order)
+
+## 5.2 Create project-level supplementary metadata ----
 
 # Summarize number of tags per taxon in the dataset by project.
 tags_taxa <- dataset_filter %>%
@@ -308,53 +350,80 @@ tags_taxa <- dataset_filter %>%
     .groups = "drop"
   )
 
-# Table 4.
-table_4 <- project_all %>%
+supplementary_project_metadata <- project_all %>%
   left_join(tags_taxa, by = "project_id") %>%
   mutate(
     MAMMALIA_verified = if_else(
       Mammals_annotated == "N",
-      "n/a",
-      as.character(MAMMALIA_verified)
+      NA_integer_,
+      MAMMALIA_verified
     ),
     MAMMALIA_unverified = if_else(
       Mammals_annotated == "N",
-      "n/a",
-      as.character(MAMMALIA_unverified)
+      NA_integer_,
+      MAMMALIA_unverified
     ),
     AMPHIBIA_verified = if_else(
       Amphibians_annotated == "N",
-      "n/a",
-      as.character(AMPHIBIA_verified)
+      NA_integer_,
+      AMPHIBIA_verified
     ),
     AMPHIBIA_unverified = if_else(
       Amphibians_annotated == "N",
-      "n/a",
-      as.character(AMPHIBIA_unverified)
+      NA_integer_,
+      AMPHIBIA_unverified
     )
   ) %>%
   select(
-    organization_name, project_name, project_id, AVES_unverified,
-    AVES_verified, MAMMALIA_unverified, MAMMALIA_verified,
-    AMPHIBIA_unverified, AMPHIBIA_verified
+    organization, project_name, project_id, project_status,
+    Partner_organizations_and_groups, Research_goal_of_project,
+    Deployment_description, Recording_equipment, Sampling_rate_Hz,
+    date_range, time_of_day, task_method, Amphibians_annotated,
+    Mammals_annotated, Validation_methods, Validation_in_Wildtrax,
+    num_recordings_project, num_recordings_used, num_locations_used,
+    num_tags_used, AVES_unverified, AVES_verified, MAMMALIA_unverified,
+    MAMMALIA_verified, AMPHIBIA_unverified, AMPHIBIA_verified,
+    wildtrax_recordings_available, wildtrax_data_available
+  ) %>%
+  rename(
+    organization_code = organization,
+    partner_organizations = Partner_organizations_and_groups,
+    research_goal = Research_goal_of_project,
+    deployment_description = Deployment_description,
+    recording_equipment = Recording_equipment,
+    sampling_rate_hz = Sampling_rate_Hz,
+    amphibians_annotated = Amphibians_annotated,
+    mammals_annotated = Mammals_annotated,
+    validation_methods = Validation_methods,
+    validation_in_wildtrax = Validation_in_Wildtrax,
+    recordings_in_source_project = num_recordings_project,
+    recordings_in_dataset = num_recordings_used,
+    locations_in_dataset = num_locations_used,
+    annotations_in_dataset = num_tags_used,
+    bird_annotations_unverified = AVES_unverified,
+    bird_annotations_verified = AVES_verified,
+    mammal_annotations_unverified = MAMMALIA_unverified,
+    mammal_annotations_verified = MAMMALIA_verified,
+    amphibian_annotations_unverified = AMPHIBIA_unverified,
+    amphibian_annotations_verified = AMPHIBIA_verified
   )
 
 rm(tags_taxa)
 
-## 5.2 Write tables to CSV files ----
+## 5.3 Write tables to CSV files ----
 write_csv(ms_totals_table, file.path(output_directory, "dataset_totals.csv"))
 write_csv(
-  ms_summary_counts_org,
-  file.path(output_directory, "organization_counts.csv")
+  table_dataset_contributions,
+  file.path(output_directory, "manuscript_table_1_dataset_contributions.csv")
 )
 write_csv(
-  ms_summary_counts_proj,
-  file.path(output_directory, "project_counts.csv")
+  table_taxonomic_coverage,
+  file.path(output_directory, "manuscript_table_2_taxonomic_coverage.csv")
 )
-write_csv(table_1, file.path(output_directory, "table_1.csv"))
-write_csv(table_2, file.path(output_directory, "table_2.csv"))
-write_csv(table_3, file.path(output_directory, "table_3.csv"))
-write_csv(table_4, file.path(output_directory, "table_4.csv"))
+write_csv(
+  supplementary_project_metadata,
+  file.path(output_directory, "supplementary_data_s1_project_metadata.csv")
+)
 
 ################################################################################
 #### 6. Create release metadata tables for tags and recordings

@@ -13,8 +13,9 @@ library(rnaturalearth)
 library(rnaturalearthdata)
 library(ggplot2)
 
-data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
-pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+canavian_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset"
+data_dir <- file.path(canavian_dir, "Data")
+pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 intermediate_dir <- file.path(pipeline_dir, "intermediate")
 
 dataset_group <- "main"

@@ -8,8 +8,9 @@ library(glue)
 library(stringr)
 library(wildrtrax)
 
-data_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset/Data"
-pipeline_dir <- file.path(data_dir, "BorealPAMDataset")
+canavian_dir <- "G:/Shared drives/ABMI_Acoustics/Datasets/CanAvian Dataset"
+data_dir <- file.path(canavian_dir, "Data")
+pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 results_dir <- file.path(pipeline_dir, "results")
 output_directory <- file.path(pipeline_dir, "audio")
 connection_script <- Sys.getenv("WILDTRAX_CONNECTION_SCRIPT")
