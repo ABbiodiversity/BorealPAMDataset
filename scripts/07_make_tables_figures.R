@@ -322,40 +322,9 @@ project_all <- project_meta_calc %>%
 rm(project_meta_calc, project_meta_manual, wt_projects)
 
 ################################################################################
-#### 5. Create manuscript tables and project metadata
+#### 5. Create the project dataset table
 
-## 5.1 Create manuscript Table 4: taxonomic coverage ----
-taxonomic_group_order <- c(
-  "Wild birds", "Wild mammals", "Wild amphibians", "Domestic species",
-  "Unidentified species groups"
-)
-
-table_4_taxonomic_coverage <- dataset_filter %>%
-  mutate(
-    taxonomic_group = case_when(
-      grepl("Domestic", species_common_name, ignore.case = TRUE) ~
-        "Domestic species",
-      grepl("Unidentified", species_common_name, ignore.case = TRUE) ~
-        "Unidentified species groups",
-      species_class == "AVES" ~ "Wild birds",
-      species_class == "MAMMALIA" ~ "Wild mammals",
-      species_class == "AMPHIBIA" ~ "Wild amphibians",
-      TRUE ~ NA_character_
-    )
-  ) %>%
-  filter(!is.na(taxonomic_group)) %>%
-  group_by(taxonomic_group) %>%
-  summarise(
-    unique_species_or_groups = n_distinct(species_code),
-    annotations = n_distinct(tag_id),
-    verified_annotations = n_distinct(tag_id[tag_is_verified %in% TRUE]),
-    .groups = "drop"
-  ) %>%
-  arrange(match(taxonomic_group, taxonomic_group_order))
-
-rm(taxonomic_group_order)
-
-## 5.2 Create the project dataset table and manuscript Table 3 ----
+## 5.1 Summarize project annotations ----
 
 # Summarize number of tags per taxon in the dataset by project.
 tags_taxa <- dataset_filter %>%
@@ -446,41 +415,13 @@ projects <- project_all %>%
     amphibian_annotations_verified = AMPHIBIA_verified
   )
 
-table_3_projects <- projects %>%
-  mutate(
-    taxa_annotated = case_when(
-      amphibians_annotated == "Y" & mammals_annotated == "Y" ~
-        "Birds; amphibians; mammals",
-      amphibians_annotated == "Y" ~ "Birds; amphibians",
-      mammals_annotated == "Y" ~ "Birds; mammals",
-      TRUE ~ "Birds"
-    )
-  ) %>%
-  transmute(
-    organization = organization_code,
-    wildtrax_project_id = project_id,
-    locations = locations_in_dataset,
-    recordings = recordings_in_dataset,
-    annotations = annotations_in_dataset,
-    taxa_annotated
-  ) %>%
-  arrange(organization, wildtrax_project_id)
-
 rm(tags_taxa)
 
-## 5.3 Write tables to CSV files ----
+## 5.2 Write manuscript summaries ----
 write_csv(ms_totals_table, file.path(output_directory, "dataset_totals.csv"))
 write_csv(
   table_dataset_contributions,
   file.path(output_directory, "manuscript_table_1_dataset_contributions.csv")
-)
-write_csv(
-  table_3_projects,
-  file.path(output_directory, "manuscript_table_3_projects.csv")
-)
-write_csv(
-  table_4_taxonomic_coverage,
-  file.path(output_directory, "manuscript_table_4_taxonomic_coverage.csv")
 )
 
 ################################################################################
