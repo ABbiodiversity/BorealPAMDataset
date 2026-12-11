@@ -263,12 +263,6 @@ project_meta_calc <- dataset_filter %>%
       sort(unique(unlist(strsplit(time_of_day, ";")))),
       collapse = ";"
     ),
-    task_method = paste(
-      sort(unique(na.omit(dataset_filter$task_method[
-        dataset_filter$project_id == first(project_id)
-      ]))),
-      collapse = ";"
-    ),
     .groups = "drop"
   )
 
@@ -312,7 +306,7 @@ project_all <- project_meta_calc %>%
     organization, project_name, project_id, project_status,
     Partner_organizations_and_groups, Research_goal_of_project,
     Deployment_description, Recording_equipment, Sampling_rate_Hz,
-    date_range, time_of_day, task_method, Amphibians_annotated,
+    date_range, time_of_day, Amphibians_annotated,
     Mammals_annotated, Validation_methods, Validation_in_Wildtrax,
     num_recordings_project, num_recordings_used, num_tags_used,
     num_locations_used, wildtrax_recordings_available,
@@ -385,7 +379,7 @@ projects <- project_all %>%
     organization, project_name, project_id, project_status,
     Partner_organizations_and_groups, Research_goal_of_project,
     Deployment_description, Recording_equipment, Sampling_rate_Hz,
-    date_range, time_of_day, task_method, Amphibians_annotated,
+    date_range, time_of_day, Amphibians_annotated,
     Mammals_annotated, Validation_methods, Validation_in_Wildtrax,
     num_recordings_project, num_recordings_used, num_locations_used,
     num_tags_used, AVES_unverified, AVES_verified, MAMMALIA_unverified,
@@ -451,15 +445,15 @@ annotations <- dataset_release %>%
   select(
     tag_id, task_id, recording_name, species_code, species_common_name,
     species_scientific_name, individual_order, abundance, vocalization,
-    detection_time, detection_end, tag_duration, tag_is_verified, tag_rating,
-    species_class
+    detection_time, detection_end, tag_duration, min_frequency, max_frequency,
+    tag_is_verified, tag_rating, species_class
   )
 
 recordings <- dataset_release %>%
   select(
     task_id, recording_name, recording_file_type, organization, project,
     project_id, location, location_id, latitude, longitude,
-    recording_date_time, task_duration, task_method, task_noise
+    recording_date_time, task_noise
   ) %>%
   distinct()
 

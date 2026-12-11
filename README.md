@@ -109,7 +109,12 @@ All shared-drive destinations below are relative to `CanAvian Dataset/`.
 | `Data_WildTrax/Org_project_inc_metadata-2026-04/CWS-NOR_LocationstoExclude_20260819.csv` | `BorealPAMDataset/inputs/location_exclusions.csv` |
 | `Data_WildTrax/Org_project_inc_metadata-2026-04/wt_projects_table.csv` | `BorealPAMDataset/inputs/wt_projects.csv` |
 | `Data_WildTrax/Org_project_inc_metadata-2026-04/_bioacoustics_projects_metadata-ALL.xlsx` | `BorealPAMDataset/inputs/project_metadata.xlsx` |
-| Four numeric ECCC-EB main reports | `BorealPAMDataset/inputs/eccc_reports/` |
+| Four numeric ECCC-EB main reports and four numeric tag reports | `BorealPAMDataset/inputs/eccc_reports/` |
+
+Step 06 also reads `filtered_wt_download_tags_2026-05-22.rds` and
+`filtered_wt_download_tags_2026-07-17.rds` directly from `Data/`. Together
+with the ECCC-EB tag reports, these restore the minimum and maximum frequency
+bounds for every released annotation.
 
 To restart at Step 01 instead, also copy these existing WildTrax reports:
 
@@ -138,15 +143,21 @@ Step 06 writes `results/boreal_pam_dataset.RData`, containing:
 - `dataset_filter`: the final tag-level dataset
 - `wt_projects`: the WildTrax project metadata snapshot
 
-Step 07 writes these files under `results/tables_figures/`:
+Step 07 writes these manuscript files under `results/tables_figures/`:
 
 - `dataset_totals.csv`
 - `manuscript_table_1_dataset_contributions.csv`
-- `manuscript_table_2_taxonomic_coverage.csv`
-- `supplementary_data_s1_project_metadata.csv`
-- `table_tags_meta.csv`
-- `table_recordings_meta.csv`
 - `dataset_locations.png`
+
+Step 07 also writes the three non-media dataset files under `Dataset/`:
+
+- `projects.csv`
+- `recordings.csv`
+- `annotations.csv`
+
+`annotations.csv` includes `min_frequency` and `max_frequency` in Hz.
+Source-only `task_duration` and `task_method` fields are not included in the
+released CSV files.
 
 Step 08 writes raw recordings and download logs under `audio/`. Step 09 writes
 the clipped files to `Dataset/recordings_3min/` and writes

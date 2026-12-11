@@ -35,6 +35,17 @@ location_exclusions_file <- file.path(input_dir, "location_exclusions.csv")
 eccc_report_directory <- file.path(input_dir, "eccc_reports")
 wt_species_file <- file.path(input_dir, "wt_species.csv")
 wt_projects_file <- file.path(input_dir, "wt_projects.csv")
+wt_tag_files <- file.path(
+  data_dir,
+  c(
+    "filtered_wt_download_tags_2026-05-22.rds",
+    "filtered_wt_download_tags_2026-07-17.rds"
+  )
+)
+eccc_tag_files <- file.path(
+  eccc_report_directory,
+  paste0(c(1327, 1393, 4417, 4482), "_tag_report.csv")
+)
 output_file <- file.path(results_dir, "boreal_pam_dataset.RData")
 
 dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
@@ -369,6 +380,38 @@ rm(
   dataset_other_methods, wt_species
 )
 
-## 5.4 Save final filtered dataset ----
+## 5.4 Restore annotation frequency bounds ----
+read_tag_frequencies <- function(path) {
+  if (grepl("[.]rds$", path, ignore.case = TRUE)) {
+    tags <- readRDS(path)
+  } else {
+    tags <- read.csv(path, as.is = TRUE)
+  }
+
+  tags %>%
+    transmute(
+      tag_id_key = as.character(tag_id),
+      min_frequency = min_tag_freq,
+      max_frequency = max_tag_freq
+    )
+}
+
+frequency_lookup <- bind_rows(
+  lapply(c(wt_tag_files, eccc_tag_files), read_tag_frequencies)
+) %>%
+  distinct(tag_id_key, .keep_all = TRUE)
+
+dataset_filter <- dataset_filter %>%
+  mutate(tag_id_key = as.character(tag_id)) %>%
+  left_join(frequency_lookup, by = "tag_id_key") %>%
+  select(-tag_id_key)
+
+rm(frequency_lookup, read_tag_frequencies)
+
+## 5.5 Remove source-only task metadata ----
+dataset_filter <- dataset_filter %>%
+  select(-task_duration, -task_method)
+
+## 5.6 Save final filtered dataset ----
 save(dataset_filter, wt_projects, file = output_file)
 
