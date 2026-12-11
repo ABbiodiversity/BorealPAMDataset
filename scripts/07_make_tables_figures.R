@@ -1,4 +1,4 @@
-# Create manuscript summaries, release metadata tables, and the dataset map.
+# Create manuscript summaries, non-media dataset tables, and the dataset map.
 
 library(tidyverse)
 library(readxl)
@@ -12,6 +12,7 @@ pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 input_dir <- file.path(pipeline_dir, "inputs")
 results_dir <- file.path(pipeline_dir, "results")
 output_directory <- file.path(results_dir, "tables_figures")
+dataset_directory <- file.path(canavian_dir, "Dataset")
 
 ################################################################################
 #### 1. Load final dataset and project metadata
@@ -26,6 +27,7 @@ boreal_canada <- st_read(
 ) %>%
   st_transform(crs = 4326)
 dir.create(output_directory, recursive = TRUE, showWarnings = FALSE)
+dir.create(dataset_directory, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 #### 2. Create summary statistics for recordings, locations, tags, and species
@@ -320,15 +322,15 @@ project_all <- project_meta_calc %>%
 rm(project_meta_calc, project_meta_manual, wt_projects)
 
 ################################################################################
-#### 5. Create manuscript and supplementary tables
+#### 5. Create manuscript tables and project metadata
 
-## 5.1 Create taxonomic coverage table ----
+## 5.1 Create manuscript Table 4: taxonomic coverage ----
 taxonomic_group_order <- c(
   "Wild birds", "Wild mammals", "Wild amphibians", "Domestic species",
   "Unidentified species groups"
 )
 
-table_taxonomic_coverage <- dataset_filter %>%
+table_4_taxonomic_coverage <- dataset_filter %>%
   mutate(
     taxonomic_group = case_when(
       grepl("Domestic", species_common_name, ignore.case = TRUE) ~
@@ -351,20 +353,9 @@ table_taxonomic_coverage <- dataset_filter %>%
   ) %>%
   arrange(match(taxonomic_group, taxonomic_group_order))
 
-table_taxonomic_coverage <- bind_rows(
-  table_taxonomic_coverage,
-  table_taxonomic_coverage %>%
-    summarise(
-      taxonomic_group = "Total",
-      unique_species_or_groups = sum(unique_species_or_groups),
-      annotations = sum(annotations),
-      verified_annotations = sum(verified_annotations)
-    )
-)
-
 rm(taxonomic_group_order)
 
-## 5.2 Create project-level supplementary metadata ----
+## 5.2 Create the project dataset table and manuscript Table 3 ----
 
 # Summarize number of tags per taxon in the dataset by project.
 tags_taxa <- dataset_filter %>%
@@ -397,7 +388,7 @@ tags_taxa <- dataset_filter %>%
     .groups = "drop"
   )
 
-supplementary_project_metadata <- project_all %>%
+projects <- project_all %>%
   left_join(tags_taxa, by = "project_id") %>%
   mutate(
     MAMMALIA_verified = if_else(
@@ -455,6 +446,26 @@ supplementary_project_metadata <- project_all %>%
     amphibian_annotations_verified = AMPHIBIA_verified
   )
 
+table_3_projects <- projects %>%
+  mutate(
+    taxa_annotated = case_when(
+      amphibians_annotated == "Y" & mammals_annotated == "Y" ~
+        "Birds; amphibians; mammals",
+      amphibians_annotated == "Y" ~ "Birds; amphibians",
+      mammals_annotated == "Y" ~ "Birds; mammals",
+      TRUE ~ "Birds"
+    )
+  ) %>%
+  transmute(
+    organization = organization_code,
+    wildtrax_project_id = project_id,
+    locations = locations_in_dataset,
+    recordings = recordings_in_dataset,
+    annotations = annotations_in_dataset,
+    taxa_annotated
+  ) %>%
+  arrange(organization, wildtrax_project_id)
+
 rm(tags_taxa)
 
 ## 5.3 Write tables to CSV files ----
@@ -464,16 +475,16 @@ write_csv(
   file.path(output_directory, "manuscript_table_1_dataset_contributions.csv")
 )
 write_csv(
-  table_taxonomic_coverage,
-  file.path(output_directory, "manuscript_table_2_taxonomic_coverage.csv")
+  table_3_projects,
+  file.path(output_directory, "manuscript_table_3_projects.csv")
 )
 write_csv(
-  supplementary_project_metadata,
-  file.path(output_directory, "supplementary_data_s1_project_metadata.csv")
+  table_4_taxonomic_coverage,
+  file.path(output_directory, "manuscript_table_4_taxonomic_coverage.csv")
 )
 
 ################################################################################
-#### 6. Create release metadata tables for tags and recordings
+#### 6. Create non-media dataset tables
 
 # Reconstruct the filename used by the audio scripts. WildTrax media URLs end
 # in the downloaded file type, which is either MP3 or FLAC.
@@ -495,7 +506,7 @@ dataset_release <- dataset_filter %>%
     )
   )
 
-table_tags <- dataset_release %>%
+annotations <- dataset_release %>%
   select(
     tag_id, task_id, recording_name, species_code, species_common_name,
     species_scientific_name, individual_order, abundance, vocalization,
@@ -503,7 +514,7 @@ table_tags <- dataset_release %>%
     species_class
   )
 
-table_recordings <- dataset_release %>%
+recordings <- dataset_release %>%
   select(
     task_id, recording_name, recording_file_type, organization, project,
     project_id, location, location_id, latitude, longitude,
@@ -511,11 +522,9 @@ table_recordings <- dataset_release %>%
   ) %>%
   distinct()
 
-write_csv(table_tags, file.path(output_directory, "table_tags_meta.csv"))
-write_csv(
-  table_recordings,
-  file.path(output_directory, "table_recordings_meta.csv")
-)
+write_csv(projects, file.path(dataset_directory, "projects.csv"))
+write_csv(recordings, file.path(dataset_directory, "recordings.csv"))
+write_csv(annotations, file.path(dataset_directory, "annotations.csv"))
 
 ################################################################################
 #### 7. Dataset spatial distribution figure
