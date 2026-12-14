@@ -9,10 +9,14 @@ from tqdm import tqdm
 
 
 # Paths and settings
+DATASET_GROUP = "all"
+
 CANAVIAN_DIR = Path(r"G:\Shared drives\ABMI_Acoustics\Datasets\CanAvian Dataset")
 DATA_DIR = CANAVIAN_DIR / "Data"
 PIPELINE_DIR = CANAVIAN_DIR / "BorealPAMDataset"
 INPUT_DIR = PIPELINE_DIR / "audio" / "raw"
+if DATASET_GROUP == "kfn":
+    INPUT_DIR = INPUT_DIR / "kfn"
 REPOSITORY_DIR = CANAVIAN_DIR / "Dataset"
 OUTPUT_DIR = REPOSITORY_DIR / "recordings_3min"
 
@@ -131,7 +135,12 @@ for input_path in tqdm(audio_files, desc="Processing audio files", unit="file"):
         log.append((str(relative_path), "failed", error))
 
 
-log_path = REPOSITORY_DIR / "audio_processing_log.csv"
+log_name = (
+    "audio_processing_log_kfn.csv"
+    if DATASET_GROUP == "kfn"
+    else "audio_processing_log.csv"
+)
+log_path = REPOSITORY_DIR / log_name
 
 with open(log_path, "w", newline="", encoding="utf-8") as log_file:
     writer = csv.writer(log_file)

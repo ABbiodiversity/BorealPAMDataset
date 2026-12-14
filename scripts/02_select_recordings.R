@@ -9,7 +9,7 @@ data_dir <- file.path(canavian_dir, "Data")
 pipeline_dir <- file.path(canavian_dir, "BorealPAMDataset")
 intermediate_dir <- file.path(pipeline_dir, "intermediate")
 
-dataset_group <- "main"
+dataset_group <- "kfn"
 
 dir.create(intermediate_dir, recursive = TRUE, showWarnings = FALSE)
 
