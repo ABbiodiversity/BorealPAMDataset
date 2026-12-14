@@ -28,6 +28,49 @@ rec_df <- readRDS(file.path(
   intermediate_dir,
   paste0("wt_recordings_", dataset_group, "_filtered.rds")
 ))
+
+# The five K'atł'odeeche projects are present in the February WildTrax
+# snapshot but not in the later main snapshot used for the historical
+# selection checkpoint. Add them before applying the standard filters and
+# spatial thinning.
+if (dataset_group == "main") {
+  kfn_project_ids <- c(435, 520, 666, 3143, 3144)
+  kfn_tags <- readRDS(file.path(
+    data_dir,
+    "filtered_wt_download_2026-02-13.rds"
+  )) %>%
+    filter(project_id %in% kfn_project_ids) %>%
+    filter(!tag_id %in% filter_df$tag_id)
+  kfn_recordings <- readRDS(file.path(
+    data_dir,
+    "filtered_wt_download_recs_2026-02-13.rds"
+  )) %>%
+    filter(project_id %in% kfn_project_ids) %>%
+    filter(!task_id %in% rec_df$task_id)
+
+  filter_df <- bind_rows(filter_df, kfn_tags)
+  rec_df <- bind_rows(rec_df, kfn_recordings)
+  rm(kfn_project_ids, kfn_tags, kfn_recordings)
+}
+
+# Project 49 belongs to CWS-NOR. Its downloaded report was previously coded
+# as BU, so correct both inputs before organization-level spatial thinning.
+filter_df <- filter_df %>%
+  mutate(
+    organization = if_else(
+      as.numeric(project_id) == 49,
+      "CWS-NOR",
+      organization
+    )
+  )
+rec_df <- rec_df %>%
+  mutate(
+    organization = if_else(
+      as.numeric(project_id) == 49,
+      "CWS-NOR",
+      organization
+    )
+  )
 boreal_canada <- st_read(file.path(data_dir, "boreal_canada.shp"), quiet = TRUE)
 bcr <- read_sf(file.path(data_dir, "bcr_canada.shp"))
 output_file <- file.path(

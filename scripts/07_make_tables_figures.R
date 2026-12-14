@@ -351,6 +351,45 @@ tags_taxa <- dataset_filter %>%
     .groups = "drop"
   )
 
+sambaa_ke_data_usage <- paste(
+  "Components of this aggregated dataset and any associated analyses, maps,",
+  "or presentations originate from the Indigenous Knowledge, stewardship,",
+  "and lived experience of the Indigenous of the Sambaa K\u2019e Dehcho Dene",
+  "people. The information shared reflects a long history of respectful",
+  "relationships with the land, animals, waters, and each other, maintained",
+  "through generations of observation, responsibility, and care. This work",
+  "is the product of the duty given to the Sambaa K\u2019e Dehcho Dene people by",
+  "the Creator to care for the land, animals, water, and people. The knowledge",
+  "reflected herein is inseparable from this responsibility and continues to",
+  "be stewarded in accordance with Sambaa K\u2019e Dehcho Dene laws, values, and",
+  "teachings. Users of this data are respectfully requested to care for and",
+  "handle this information with responsibility and respect, to acknowledge",
+  "its cultural and living nature, and to recognize the ongoing and active",
+  "role Indigenous Peoples play in the present-day stewardship and",
+  "sustainment of biodiversity. This data should be used in a manner that",
+  "honours these responsibilities and the relationships from which it",
+  "originates."
+)
+
+katlodeeche_data_usage <- paste(
+  "Components of this aggregated dataset were also collected in collaboration",
+  "with the Ka\u0301t\u0142\u2019odeeche F\u0131rst Nat\u0131on (KFN). KFN carried out the fieldwork for",
+  "this project within its traditional territory, in collaboration with the",
+  "Canadian Wildlife Service, for three main reasons: (1) It is KFN\u2019s policy",
+  "and right to ensure that its Indigenous Guardians play a key role in any",
+  "environmental research and monitoring taking place within its traditional",
+  "territory; (2) KFN Elders and harvesters have been concerned about",
+  "noticeable shifts in migratory bird patterns, including songbirds and",
+  "invasive species, within its traditional territory over the past few years;",
+  "and, (3) KFN supports the work of the Canadian Wildlife Service in its",
+  "research relating to the differing impacts of climate change in Northern",
+  "Canada. KFN requests that any final conclusions from analyses of the",
+  "overall data by any party, particularly data generated within the KFN",
+  "territory, be conveyed to the KFN Lands Department, and that acknowledgement",
+  "of KFN\u2019s role in leading the fieldwork within its territory be provided in",
+  "any future documents."
+)
+
 projects <- project_all %>%
   left_join(tags_taxa, by = "project_id") %>%
   mutate(
@@ -373,11 +412,17 @@ projects <- project_all %>%
       Amphibians_annotated == "N",
       NA_integer_,
       AMPHIBIA_unverified
+    ),
+    data_usage = case_when(
+      project_id %in% c(15, 1696) ~ sambaa_ke_data_usage,
+      project_id %in% c(3144, 435, 520, 666, 3143) ~
+        katlodeeche_data_usage,
+      TRUE ~ NA_character_
     )
   ) %>%
   select(
     organization, project_name, project_id, project_status,
-    Partner_organizations_and_groups, Research_goal_of_project,
+    Partner_organizations_and_groups, Research_goal_of_project, data_usage,
     Deployment_description, Recording_equipment, Sampling_rate_Hz,
     date_range, time_of_day, Amphibians_annotated,
     Mammals_annotated, Validation_methods, Validation_in_Wildtrax,
@@ -409,7 +454,7 @@ projects <- project_all %>%
     amphibian_annotations_verified = AMPHIBIA_verified
   )
 
-rm(tags_taxa)
+rm(tags_taxa, sambaa_ke_data_usage, katlodeeche_data_usage)
 
 ## 5.2 Write manuscript summaries ----
 write_csv(ms_totals_table, file.path(output_directory, "dataset_totals.csv"))

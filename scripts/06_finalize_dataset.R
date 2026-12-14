@@ -39,7 +39,8 @@ wt_tag_files <- file.path(
   data_dir,
   c(
     "filtered_wt_download_tags_2026-05-22.rds",
-    "filtered_wt_download_tags_2026-07-17.rds"
+    "filtered_wt_download_tags_2026-07-17.rds",
+    "filtered_wt_download_tags_2026-02-13.rds"
   )
 )
 eccc_tag_files <- file.path(
@@ -89,6 +90,11 @@ recordings_select_all <- recordings_select_all %>%
       project_id == 1174,
       4952,
       project_id
+    ),
+    organization = if_else(
+      project_id == 49,
+      "CWS-NOR",
+      organization
     )
   )
 
