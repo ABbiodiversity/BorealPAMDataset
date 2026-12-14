@@ -1,4 +1,4 @@
-# Combine the two selected datasets, apply manual review and partner
+# Combine the three selected datasets, apply manual review and partner
 # exclusions, reconcile ECCC-EB identifiers, and save the final dataset.
 
 library(dplyr)
@@ -18,6 +18,10 @@ selected_main_file <- file.path(
 selected_cwspra_file <- file.path(
   intermediate_dir,
   "selected_dataset_cws_pra.RData"
+)
+selected_kfn_file <- file.path(
+  intermediate_dir,
+  "selected_dataset_kfn.RData"
 )
 ratings_file <- file.path(
   data_dir,
@@ -71,16 +75,24 @@ selected_main <- load_selected_checkpoint(
 recordings_select_most <- selected_main$recordings
 tags_select_most <- selected_main$tags
 
-# Load CWS-PRA dataset and combine everything.
+# Load the CWS-PRA and KFN datasets and combine everything.
 selected_cwspra <- load_selected_checkpoint(
   selected_cwspra_file
+)
+selected_kfn <- load_selected_checkpoint(
+  selected_kfn_file
 )
 
 recordings_select_all <- bind_rows(
   recordings_select_most,
-  selected_cwspra$recordings
+  selected_cwspra$recordings,
+  selected_kfn$recordings
 )
-tags_select_all <- bind_rows(tags_select_most, selected_cwspra$tags)
+tags_select_all <- bind_rows(
+  tags_select_most,
+  selected_cwspra$tags,
+  selected_kfn$tags
+)
 
 # Adjust project_id for the ABMI OSM 2022 project because it changed in
 # WildTrax after the initial download.
@@ -151,7 +163,7 @@ dataset <- tags_final %>%
 
 # Remove intermediate dataframes.
 rm(
-  selected_main, selected_cwspra, recordings_select_most,
+  selected_main, selected_cwspra, selected_kfn, recordings_select_most,
   recordings_select_all, tags_select_most, tags_select_all, tags_final,
   ratings, verifications, verifications_confirmed, verifications_denied,
   verifications_unknown, tags_update_rating

@@ -1,5 +1,6 @@
 # Select tags for manual verification using eBird and HawkEars information.
-# Set dataset_group to "main" or "cws_pra" before running.
+# Set dataset_group to "main" or "cws_pra" before running. Do not run this
+# additional verification selection for the separate KFN dataset group.
 
 library(tidyverse)
 library(ebirdst)
@@ -15,6 +16,10 @@ review_dir <- file.path(pipeline_dir, "manual_review")
 ebird_data_directory <- file.path(pipeline_dir, "eBird")
 
 dataset_group <- "main"
+
+if (dataset_group == "kfn") {
+  stop("KFN projects are excluded from additional verification selection.")
+}
 
 # Load selected dataset ----
 load(file.path(

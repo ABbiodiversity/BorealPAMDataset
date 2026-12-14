@@ -1,5 +1,5 @@
 # Prepare recording metadata and apply the spatial and temporal filters.
-# Set dataset_group to "main" or "cws_pra" before running.
+# Set dataset_group to "main", "cws_pra", or "kfn" before running.
 
 library(tidyverse)
 library(wildrtrax)
@@ -20,37 +20,41 @@ intermediate_dir <- file.path(pipeline_dir, "intermediate")
 
 dataset_group <- "main"
 
-filter_df <- readRDS(file.path(
-  intermediate_dir,
-  paste0("wt_", dataset_group, "_filtered.rds")
-))
-rec_df <- readRDS(file.path(
-  intermediate_dir,
-  paste0("wt_recordings_", dataset_group, "_filtered.rds")
-))
+dir.create(intermediate_dir, recursive = TRUE, showWarnings = FALSE)
 
-# The five K'atł'odeeche projects are present in the February WildTrax
-# snapshot but not in the later main snapshot used for the historical
-# selection checkpoint. Add them before applying the standard filters and
-# spatial thinning.
-if (dataset_group == "main") {
+if (dataset_group == "kfn") {
+  # These five KFN projects are present in the February WildTrax snapshot.
   kfn_project_ids <- c(435, 520, 666, 3143, 3144)
-  kfn_tags <- readRDS(file.path(
+  filter_df <- readRDS(file.path(
     data_dir,
     "filtered_wt_download_2026-02-13.rds"
   )) %>%
-    filter(project_id %in% kfn_project_ids) %>%
-    filter(!tag_id %in% filter_df$tag_id)
-  kfn_recordings <- readRDS(file.path(
+    filter(as.numeric(project_id) %in% kfn_project_ids)
+  rec_df <- readRDS(file.path(
     data_dir,
     "filtered_wt_download_recs_2026-02-13.rds"
   )) %>%
-    filter(project_id %in% kfn_project_ids) %>%
-    filter(!task_id %in% rec_df$task_id)
+    filter(as.numeric(project_id) %in% kfn_project_ids)
 
-  filter_df <- bind_rows(filter_df, kfn_tags)
-  rec_df <- bind_rows(rec_df, kfn_recordings)
-  rm(kfn_project_ids, kfn_tags, kfn_recordings)
+  # Step 02 reads these two filtered source objects.
+  saveRDS(
+    filter_df,
+    file.path(intermediate_dir, "wt_kfn_filtered.rds")
+  )
+  saveRDS(
+    rec_df,
+    file.path(intermediate_dir, "wt_recordings_kfn_filtered.rds")
+  )
+  rm(kfn_project_ids)
+} else {
+  filter_df <- readRDS(file.path(
+    intermediate_dir,
+    paste0("wt_", dataset_group, "_filtered.rds")
+  ))
+  rec_df <- readRDS(file.path(
+    intermediate_dir,
+    paste0("wt_recordings_", dataset_group, "_filtered.rds")
+  ))
 }
 
 # Project 49 belongs to CWS-NOR. Its downloaded report was previously coded
@@ -77,8 +81,6 @@ output_file <- file.path(
   intermediate_dir,
   paste0("prepared_recordings_", dataset_group, ".rds")
 )
-
-dir.create(intermediate_dir, recursive = TRUE, showWarnings = FALSE)
 
 ################################################################################
 # Debugged version of the WildTrax TMTT replacement function ----

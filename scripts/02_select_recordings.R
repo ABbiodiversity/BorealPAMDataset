@@ -1,5 +1,5 @@
 # Select and spatially thin recordings for the dataset.
-# Set dataset_group to "main" or "cws_pra" before running.
+# Set dataset_group to "main", "cws_pra", or "kfn" before running.
 
 library(tidyverse)
 library(dggridR)

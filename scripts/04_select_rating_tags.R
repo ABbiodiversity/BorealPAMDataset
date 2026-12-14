@@ -1,5 +1,6 @@
 # Select tags for manual quality rating.
-# Set dataset_group to "main" or "cws_pra" before running.
+# Set dataset_group to "main" or "cws_pra" before running. Do not run this
+# additional rating selection for the separate KFN dataset group.
 
 library(tidyverse)
 library(terra)
@@ -13,6 +14,10 @@ intermediate_dir <- file.path(pipeline_dir, "intermediate")
 review_dir <- file.path(pipeline_dir, "manual_review")
 
 dataset_group <- "main"
+
+if (dataset_group == "kfn") {
+  stop("KFN projects are excluded from additional rating selection.")
+}
 
 # Load dataset ----
 load(file.path(
