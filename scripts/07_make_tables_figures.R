@@ -37,14 +37,24 @@ dir.create(dataset_directory, recursive = TRUE, showWarnings = FALSE)
 ms_locations_final <- dataset_filter %>%
   distinct(location_id, organization, .keep_all = TRUE) %>%
   select(
-    organization, project_id, location, location_id, longitude, latitude
+    organization,
+    project_id,
+    location,
+    location_id,
+    longitude,
+    latitude
   )
 
 # Total recordings.
 ms_recordings_final <- dataset_filter %>%
   distinct(recording_id, organization, .keep_all = TRUE) %>%
   select(
-    organization, project_id, location, location_id, longitude, latitude,
+    organization,
+    project_id,
+    location,
+    location_id,
+    longitude,
+    latitude,
     recording_id
   )
 
@@ -54,7 +64,9 @@ ms_tags_verified <- dataset_filter %>%
 
 # Total species counts.
 ms_species_counts <- dataset_filter %>%
-  filter(!grepl("Unidentified|Domestic", species_common_name, ignore.case = TRUE)) %>%
+  filter(
+    !grepl("Unidentified|Domestic", species_common_name, ignore.case = TRUE)
+  ) %>%
   count(species_common_name, sort = TRUE)
 
 ms_species_counts_domestic <- dataset_filter %>%
@@ -78,93 +90,44 @@ ms_totals_table <- data.frame(
 
 # Remove interim dataframes.
 rm(
-  ms_recordings_final, ms_tags_verified, ms_locations_final,
-  ms_species_counts, ms_species_counts_domestic,
+  ms_recordings_final,
+  ms_tags_verified,
+  ms_locations_final,
+  ms_species_counts,
+  ms_species_counts_domestic,
   ms_species_counts_unidentified
 )
 
 ## 2.2 Dataset contributions by organization ----
 organization_names <- tribble(
-  ~organization, ~organization_name, ~research_goal,
-  "ABMI",
-  "Alberta Biodiversity Monitoring Institute (ABMI)",
-  paste(
-    "Monitor and track biodiversity across Alberta using standardized,",
-    "scientifically defensible methods, including assessing ecological",
-    "change associated with oil sands development."
-  ),
-  "BSC-NF",
-  "Birds Canada",
-  paste(
-    "Advance bird conservation by mapping the distribution and abundance",
-    "of breeding birds in Newfoundland through large-scale monitoring."
-  ),
-  "BU",
-  "Bioacoustic Unit",
-  paste(
-    "Advance the use of passive acoustic monitoring for wildlife",
-    "conservation by studying how boreal bird and other vocal wildlife",
-    "communities vary across environmental gradients, disturbances, and",
-    "management practices."
-  ),
-  "CWS-NOR",
-  paste(
-    "Environment and Climate Change Canada - Canadian Wildlife Service,",
-    "Northern Region"
-  ),
-  paste(
-    "Monitor the distribution, abundance, habitat associations, trends,",
-    "and responses to environmental change of migratory birds and other",
-    "vocal wildlife across northern Canada to inform conservation,",
-    "land-use planning, and community-based monitoring."
-  ),
-  "CWS-ONT",
-  paste(
-    "Environment and Climate Change Canada - Canadian Wildlife Service,",
-    "Ontario Region"
-  ),
-  paste(
-    "Monitor the distribution, abundance, habitat associations, and trends",
-    "of Ontario's breeding birds through atlas surveys and strategic boreal",
-    "sampling to inform conservation and regional assessment."
-  ),
-  "CWS-PAC",
-  paste(
-    "Environment and Climate Change Canada - Canadian Wildlife Service,",
-    "Pacific Region"
-  ),
-  paste(
-    "Monitor boreal and high-elevation songbirds in the Pacific Region to",
-    "improve knowledge of their distribution, status, and conservation",
-    "needs."
-  ),
-  "CWS-PRA",
-  paste(
-    "Environment and Climate Change Canada - Canadian Wildlife Service,",
-    "Prairie Region"
-  ),
-  paste(
-    "Monitor boreal birds and other wildlife across the Prairie Region to",
-    "assess status and trends, cumulative effects of land use and climate",
-    "change, and the outcomes of habitat management and restoration."
-  ),
-  "ECCC-EB",
-  "Environment and Climate Change Canada - Science and Technology Branch",
-  paste(
-    "Produce scientific knowledge on how forest development and management,",
-    "including old-growth dynamics, pre-commercial thinning, and spruce",
-    "budworm treatments, affect eastern boreal bird communities."
-  ),
-  "SCF-QUE",
-  paste(
-    "Environment and Climate Change Canada - Service canadien de la faune,",
-    "Quebec Region"
-  ),
-  paste(
-    "Monitor the diversity and relative abundance of breeding birds and",
-    "other detectable wildlife across Quebec's boreal region to fill",
-    "monitoring gaps and guide conservation."
-  )
+  ~organization                                                                                                                                                                                                                                                            , ~organization_name , ~research_goal ,
+  "ABMI"                                                                                                                                                                                                                                                                   ,
+  "Alberta Biodiversity Monitoring Institute (ABMI)"                                                                                                                                                                                                                       ,
+  paste("Monitor and track biodiversity across Alberta using standardized,", "scientifically defensible methods, including assessing ecological", "change associated with oil sands development.")                                                                         ,
+  "BSC-NF"                                                                                                                                                                                                                                                                 ,
+  "Birds Canada"                                                                                                                                                                                                                                                           ,
+  paste("Advance bird conservation by mapping the distribution and abundance", "of breeding birds in Newfoundland through large-scale monitoring.")                                                                                                                        ,
+  "BU"                                                                                                                                                                                                                                                                     ,
+  "Bioacoustic Unit"                                                                                                                                                                                                                                                       ,
+  paste("Advance the use of passive acoustic monitoring for wildlife", "conservation by studying how boreal bird and other vocal wildlife", "communities vary across environmental gradients, disturbances, and", "management practices.")                                 ,
+  "CWS-NOR"                                                                                                                                                                                                                                                                ,
+  paste("Environment and Climate Change Canada - Canadian Wildlife Service,", "Northern Region")                                                                                                                                                                           ,
+  paste("Monitor the distribution, abundance, habitat associations, trends,", "and responses to environmental change of migratory birds and other", "vocal wildlife across northern Canada to inform conservation,", "land-use planning, and community-based monitoring.") ,
+  "CWS-ONT"                                                                                                                                                                                                                                                                ,
+  paste("Environment and Climate Change Canada - Canadian Wildlife Service,", "Ontario Region")                                                                                                                                                                            ,
+  paste("Monitor the distribution, abundance, habitat associations, and trends", "of Ontario's breeding birds through atlas surveys and strategic boreal", "sampling to inform conservation and regional assessment.")                                                     ,
+  "CWS-PAC"                                                                                                                                                                                                                                                                ,
+  paste("Environment and Climate Change Canada - Canadian Wildlife Service,", "Pacific Region")                                                                                                                                                                            ,
+  paste("Monitor boreal and high-elevation songbirds in the Pacific Region to", "improve knowledge of their distribution, status, and conservation", "needs.")                                                                                                             ,
+  "CWS-PRA"                                                                                                                                                                                                                                                                ,
+  paste("Environment and Climate Change Canada - Canadian Wildlife Service,", "Prairie Region")                                                                                                                                                                            ,
+  paste("Monitor boreal birds and other wildlife across the Prairie Region to", "assess status and trends, cumulative effects of land use and climate", "change, and the outcomes of habitat management and restoration.")                                                 ,
+  "ECCC-EB"                                                                                                                                                                                                                                                                ,
+  "Environment and Climate Change Canada - Science and Technology Branch"                                                                                                                                                                                                  ,
+  paste("Produce scientific knowledge on how forest development and management,", "including old-growth dynamics, pre-commercial thinning, and spruce", "budworm treatments, affect eastern boreal bird communities.")                                                     ,
+  "SCF-QUE"                                                                                                                                                                                                                                                                ,
+  paste("Environment and Climate Change Canada - Service canadien de la faune,", "Quebec Region")                                                                                                                                                                          ,
+  paste("Monitor the diversity and relative abundance of breeding birds and", "other detectable wildlife across Quebec's boreal region to fill", "monitoring gaps and guide conservation.")
 )
 
 table_dataset_contributions <- dataset_filter %>%
@@ -188,8 +151,14 @@ table_dataset_contributions <- dataset_filter %>%
     )
   ) %>%
   select(
-    organization_name, organization_code = organization, research_goal,
-    source_projects, locations, recordings, annotations, recording_years
+    organization_name,
+    organization_code = organization,
+    research_goal,
+    source_projects,
+    locations,
+    recordings,
+    annotations,
+    recording_years
   ) %>%
   arrange(organization_code)
 
@@ -231,9 +200,15 @@ ms_summary_counts_proj <- counts_proj_rec %>%
   ) %>%
   rename(num_recordings_project = task_count) %>%
   select(
-    organization, project, project_id, project_status,
-    num_recordings_project, tasks_completed, num_recordings_used,
-    num_tags_used, num_locations_used
+    organization,
+    project,
+    project_id,
+    project_status,
+    num_recordings_project,
+    tasks_completed,
+    num_recordings_used,
+    num_tags_used,
+    num_locations_used
   )
 
 rm(counts_proj_rec, counts_proj_tag, counts_proj_locations)
@@ -281,8 +256,12 @@ project_all <- project_meta_calc %>%
   left_join(
     ms_summary_counts_proj %>%
       select(
-        project_id, organization, num_recordings_project, num_recordings_used,
-        num_tags_used, num_locations_used
+        project_id,
+        organization,
+        num_recordings_project,
+        num_recordings_used,
+        num_tags_used,
+        num_locations_used
       ),
     by = "project_id"
   ) %>%
@@ -294,22 +273,36 @@ project_all <- project_meta_calc %>%
       "No"
     ),
     wildtrax_data_available = if_else(
-      project_status %in% c(
-        "Published - Public",
-        "Published - Map+Report Only"
-      ),
+      project_status %in%
+        c(
+          "Published - Public",
+          "Published - Map+Report Only"
+        ),
       "Yes",
       "No"
     )
   ) %>%
   select(
-    organization, project_name, project_id, project_status,
-    Partner_organizations_and_groups, Research_goal_of_project,
-    Deployment_description, Recording_equipment, Sampling_rate_Hz,
-    date_range, time_of_day, Amphibians_annotated,
-    Mammals_annotated, Validation_methods, Validation_in_Wildtrax,
-    num_recordings_project, num_recordings_used, num_tags_used,
-    num_locations_used, wildtrax_recordings_available,
+    organization,
+    project_name,
+    project_id,
+    project_status,
+    Partner_organizations_and_groups,
+    Research_goal_of_project,
+    Deployment_description,
+    Recording_equipment,
+    Sampling_rate_Hz,
+    date_range,
+    time_of_day,
+    Amphibians_annotated,
+    Mammals_annotated,
+    Validation_methods,
+    Validation_in_Wildtrax,
+    num_recordings_project,
+    num_recordings_used,
+    num_tags_used,
+    num_locations_used,
+    wildtrax_recordings_available,
     wildtrax_data_available
   )
 
@@ -352,7 +345,7 @@ tags_taxa <- dataset_filter %>%
   )
 
 sambaa_ke_data_usage <- paste(
-  "Components of this aggregated dataset and any associated analyses, maps,",
+  "This dataset and any associated analyses, maps,",
   "or presentations originate from the Indigenous Knowledge, stewardship,",
   "and lived experience of the Indigenous of the Sambaa K\u2019e Dehcho Dene",
   "people. The information shared reflects a long history of respectful",
@@ -372,7 +365,7 @@ sambaa_ke_data_usage <- paste(
 )
 
 katlodeeche_data_usage <- paste(
-  "Components of this aggregated dataset were also collected in collaboration",
+  "This dataset was collected in collaboration",
   "with the Ka\u0301t\u0142\u2019odeeche F\u0131rst Nat\u0131on (KFN). KFN carried out the fieldwork for",
   "this project within its traditional territory, in collaboration with the",
   "Canadian Wildlife Service, for three main reasons: (1) It is KFN\u2019s policy",
@@ -421,15 +414,34 @@ projects <- project_all %>%
     )
   ) %>%
   select(
-    organization, project_name, project_id, project_status,
-    Partner_organizations_and_groups, Research_goal_of_project, data_usage,
-    Deployment_description, Recording_equipment, Sampling_rate_Hz,
-    date_range, time_of_day, Amphibians_annotated,
-    Mammals_annotated, Validation_methods, Validation_in_Wildtrax,
-    num_recordings_project, num_recordings_used, num_locations_used,
-    num_tags_used, AVES_unverified, AVES_verified, MAMMALIA_unverified,
-    MAMMALIA_verified, AMPHIBIA_unverified, AMPHIBIA_verified,
-    wildtrax_recordings_available, wildtrax_data_available
+    organization,
+    project_name,
+    project_id,
+    project_status,
+    Partner_organizations_and_groups,
+    Research_goal_of_project,
+    data_usage,
+    Deployment_description,
+    Recording_equipment,
+    Sampling_rate_Hz,
+    date_range,
+    time_of_day,
+    Amphibians_annotated,
+    Mammals_annotated,
+    Validation_methods,
+    Validation_in_Wildtrax,
+    num_recordings_project,
+    num_recordings_used,
+    num_locations_used,
+    num_tags_used,
+    AVES_unverified,
+    AVES_verified,
+    MAMMALIA_unverified,
+    MAMMALIA_verified,
+    AMPHIBIA_unverified,
+    AMPHIBIA_verified,
+    wildtrax_recordings_available,
+    wildtrax_data_available
   ) %>%
   rename(
     organization_code = organization,
@@ -488,17 +500,39 @@ dataset_release <- dataset_filter %>%
 
 annotations <- dataset_release %>%
   select(
-    tag_id, task_id, recording_name, species_code, species_common_name,
-    species_scientific_name, individual_order, abundance, vocalization,
-    detection_time, detection_end, tag_duration, min_frequency, max_frequency,
-    tag_is_verified, tag_rating, species_class
+    tag_id,
+    task_id,
+    recording_name,
+    species_code,
+    species_common_name,
+    species_scientific_name,
+    individual_order,
+    abundance,
+    vocalization,
+    detection_time,
+    detection_end,
+    tag_duration,
+    min_frequency,
+    max_frequency,
+    tag_is_verified,
+    tag_rating,
+    species_class
   )
 
 recordings <- dataset_release %>%
   select(
-    task_id, recording_name, recording_file_type, organization, project,
-    project_id, location, location_id, latitude, longitude,
-    recording_date_time, task_noise
+    task_id,
+    recording_name,
+    recording_file_type,
+    organization,
+    project,
+    project_id,
+    location,
+    location_id,
+    latitude,
+    longitude,
+    recording_date_time,
+    task_noise
   ) %>%
   distinct()
 
@@ -546,8 +580,15 @@ boreal_inset <- st_transform(boreal_map, 4326)
 
 # Use a fixed, colour-blind-friendly palette and a west-to-east legend order.
 organization_order <- c(
-  "CWS-PAC", "CWS-NOR", "ABMI", "CWS-PRA", "BU",
-  "CWS-ONT", "ECCC-EB", "SCF-QUE", "BSC-NF"
+  "CWS-PAC",
+  "CWS-NOR",
+  "ABMI",
+  "CWS-PRA",
+  "BU",
+  "CWS-ONT",
+  "ECCC-EB",
+  "SCF-QUE",
+  "BSC-NF"
 )
 organization_colours <- c(
   "CWS-PAC" = "#4477AA",
@@ -675,4 +716,3 @@ ggsave(
   dpi = 300,
   bg = "white"
 )
-
