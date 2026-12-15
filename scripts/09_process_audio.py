@@ -9,7 +9,7 @@ from tqdm import tqdm
 
 
 # Paths and settings
-DATASET_GROUP = "all"
+DATASET_GROUP = "kfn"
 
 CANAVIAN_DIR = Path(r"G:\Shared drives\ABMI_Acoustics\Datasets\CanAvian Dataset")
 DATA_DIR = CANAVIAN_DIR / "Data"
@@ -17,15 +17,40 @@ PIPELINE_DIR = CANAVIAN_DIR / "BorealPAMDataset"
 INPUT_DIR = PIPELINE_DIR / "audio" / "raw"
 if DATASET_GROUP == "kfn":
     INPUT_DIR = INPUT_DIR / "kfn"
+LOG_DIR = PIPELINE_DIR / "audio"
 REPOSITORY_DIR = CANAVIAN_DIR / "Dataset"
 OUTPUT_DIR = REPOSITORY_DIR / "recordings_3min"
 
 CLIP_LENGTH = 180.0
-FFMPEG = "ffmpeg"
-FFPROBE = "ffprobe"
+
+
+def find_ffmpeg_tool(name):
+    executable = shutil.which(name)
+    if executable:
+        return executable
+
+    winget_root = (
+        Path.home() / "AppData" / "Local" / "Microsoft" / "WinGet" / "Packages"
+    )
+    matches = sorted(
+        winget_root.glob(f"Gyan.FFmpeg_*/ffmpeg-*/bin/{name}.exe"),
+        reverse=True,
+    )
+    return str(matches[0]) if matches else None
+
+
+FFMPEG = find_ffmpeg_tool("ffmpeg")
+FFPROBE = find_ffmpeg_tool("ffprobe")
 
 RECURSIVE = True
 SKIP_EXISTING = True
+
+if FFMPEG is None or FFPROBE is None:
+    raise RuntimeError(
+        "FFmpeg and ffprobe are required. Install FFmpeg and add its bin "
+        "folder to PATH, or replace FFMPEG and FFPROBE above with their "
+        "full executable paths."
+    )
 
 
 def get_duration(path):
@@ -82,6 +107,7 @@ def clip_audio(input_path, output_path, clip_length):
 
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 search_pattern = INPUT_DIR.rglob("*") if RECURSIVE else INPUT_DIR.iterdir()
 
@@ -140,7 +166,7 @@ log_name = (
     if DATASET_GROUP == "kfn"
     else "audio_processing_log.csv"
 )
-log_path = REPOSITORY_DIR / log_name
+log_path = LOG_DIR / log_name
 
 with open(log_path, "w", newline="", encoding="utf-8") as log_file:
     writer = csv.writer(log_file)
